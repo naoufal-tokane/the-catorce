@@ -188,6 +188,7 @@ html,body{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,A
 .is-test body{padding-top:var(--testbar)}
 .is-test .header,.is-test .authwrap,.is-test .sheetbg{top:var(--testbar)}
 </style>
+<link rel="stylesheet" href="/session.css"/>
 </head>
 <body>
 <div id="authWrap" class="authwrap" style="display:none"><div class="authcard"><img class="authlogo" src="/logo.svg" alt="Catorce" width="64" height="64"><h2 id="authTitle">Welcome back</h2><p class="sub tagline">14 days. Then beat them.</p><p class="sub" id="authSub">Log in to Catorce</p><label>Email</label><input type="email" id="authEmail" autocomplete="email" placeholder="you@example.com"><label>Password</label><input type="password" id="authPassword" autocomplete="current-password" placeholder="At least 8 characters"><button class="primary" id="authSubmit">Log in</button><div class="err" id="authErr"></div><div class="toggle" id="authToggle">New here? <a id="authSwitch">Create an account</a></div></div></div><header class="header"><button class="logoutbtn" id="logoutBtn" style="display:none">Log out</button>
@@ -196,33 +197,23 @@ html,body{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,A
 </header>
 <main>
 <section id="today" class="screen active">
+<div class="startbar" id="startBar" hidden></div>
 <div class="wrap">
 <div class="daynav">
-<button id="prevDay">‹</button>
 <div class="daylabel">
 <div class="d" id="dayNumLbl">Monday</div>
 <div class="t" id="dayTitleLbl">—</div>
 <div id="restLbl"></div>
 </div>
-<button id="nextDay">›</button>
+<button id="prevDay" aria-label="Previous day">‹</button>
+<button id="nextDay" aria-label="Next day">›</button>
 </div>
-<div class="ringcard">
-<div class="ring">
-<svg width="96" height="96">
-<circle cx="48" cy="48" r="42" fill="none" stroke="#222b36" stroke-width="8"></circle>
-<circle id="ringArc" cx="48" cy="48" r="42" fill="none" stroke="#2563eb" stroke-width="8" stroke-linecap="round" stroke-dasharray="264" stroke-dashoffset="264"></circle>
-</svg>
-<div class="pct"><b id="ringPct">0%</b><span>done</span></div>
-</div>
-<div class="ringinfo">
-<h2 id="ringTitle">Today</h2>
-<p id="ringSub">0 of 0 tasks complete</p>
-</div>
-</div>
+<div class="dayprog"><i id="dayProg"></i></div>
+<p class="dayprogtxt" id="dayProgTxt"></p>
 <div id="modeBar"></div>
-<div id="lightBar"></div>
 <div id="amCard"></div>
 <div id="pmCard"></div>
+<div id="lightBar"></div>
 <div class="actions">
 <button class="btn-primary" id="markAll">Mark all done</button>
 <button class="btn-ghost" id="resetDay">Reset day</button>
@@ -282,6 +273,7 @@ html,body{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,A
 <button id="tabSummary"><span class="ic">▣</span>Summary</button>
 </nav>
 <div class="toast" id="toast"></div>
+<script src="/session.js"></script>
 <script>
 const DOW=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 function dayName(n){
@@ -294,7 +286,7 @@ return DOW[((n-1)%7+1)%7];
 }
 const CHECK_ITEMS=['Both sessions done (or autoregulated)','8–9 h sleep','10 min mobility + prehab','Logged how I feel'];
 const WEEK=d=>d<=7?1:2;
-let S={cycle:null,days:[],task_progress:[],weights:[],checklist:[],history:[],records:[],light:[]};
+let S={cycle:null,days:[],task_progress:[],weights:[],checklist:[],history:[],records:[],light:[],sets:[]};
 let cur=1, todayDay=1;
 const $=id=>document.getElementById(id);
 const api=(p,b)=>fetch(p,b?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:undefined).then(r=>r.json());
@@ -387,7 +379,7 @@ const key=metricKey(label);
 S.records=S.records||[];let rec=S.records.find(q=>q.cycle_id===cid()&&q.day_num===n&&q.session===s&&q.task_index===i);if(!rec){rec={cycle_id:cid(),cycle_num:cycleNum(),day_num:n,session:s,task_index:i};S.records.push(rec);}rec.task_label=key;rec[f]=r[f];
 const k=n+s+i+f;clearTimeout(_mTimers[k]);_mTimers[k]=setTimeout(()=>{const b={cycle_id:cid(),day_num:n,session:s,task_index:i,task_label:key};b[f]=r[f];api('/api/task',b).then(x=>{if(x&&x.ok)toast('Saved');else toast('Save failed');}).catch(()=>toast('Save failed'));},700);}
 function metricHTML(n,s,x){const fs=metricFields(x.t);if(!fs.length)return '';let h='<div class="metric">';fs.forEach(f=>{const F=FIELDS[f];h+='<label class="mf"><input type="text" inputmode="'+(f==='reps'?'numeric':'decimal')+'" autocomplete="off" data-metric="'+f+'" data-sess="'+s+'" data-i="'+x.i+'" value="'+esc(String(metricVal(n,s,x.i,f)))+'" placeholder="'+F.ph+'" aria-label="'+F.lbl+'"><span>'+F.u+'</span></label>';});return h+'</div>';}
-function taskRow(n,sess,x,extraCls,pill){const dn=taskDone(n,sess,x.i);return '<div class="task'+(dn?' done':'')+(extraCls?' '+extraCls:'')+'" data-sess="'+sess+'" data-i="'+x.i+'"><div class="box">'+(dn?'✓':'')+'</div><div class="label">'+esc(x.t)+recHTML(n,sess,x)+'</div>'+(pill?'<span class="dur">'+pill+'</span>':'')+metricHTML(n,sess,x)+'</div>';}
+function taskRow(n,sess,x,extraCls,pill){if(extraCls!=='station'){const sr=setRow(n,sess,x);if(sr)return sr;}const dn=taskDone(n,sess,x.i);return '<div class="task'+(dn?' done':'')+(extraCls?' '+extraCls:'')+'" data-sess="'+sess+'" data-i="'+x.i+'"><div class="box">'+(dn?'✓':'')+'</div><div class="label">'+esc(ctName(x.t))+recHTML(n,sess,x)+'</div>'+(pill?'<span class="dur">'+pill+'</span>':'')+metricHTML(n,sess,x)+'</div>';}
 
 // ---- Circuits: a session with a "Repeat circuit xN" line becomes a timed circuit.
 // Hop and stick (5/side) has no time in its text: about 3 s per landing. A time written in the text wins.
@@ -510,6 +502,7 @@ function setCheck(n,i,dn){upsertCK(n,i,dn);renderChecklist();api('/api/checklist
 function bindTasks(){
 document.querySelectorAll('#amCard .task,#pmCard .task').forEach(el=>{
 el.onclick=(e)=>{if(e.target.closest('.metric'))return;const s=el.dataset.sess;const i=+el.dataset.i;
+if(el.classList.contains('srow')){const d=dayData(cur);openSets(cur,s,i,stripTag(parseTasks(s==='am'?d.am_tasks:d.pm_tasks)[i]||''));return;}
 // tapping the name of an exercise with logged history opens its chart; the checkbox always ticks it
 if(!e.target.closest('.box')){const d=dayData(cur);const tx=stripTag(parseTasks(s==='am'?d.am_tasks:d.pm_tasks)[i]||'');const c=chartFieldFor(tx);if(c){openExerciseChart(c.key,c.f,tx);return;}}
 setTask(cur,s,i,!taskDone(cur,s,i));};
@@ -542,10 +535,8 @@ if(hasModes(cur)&&dayMode(cur))pills+='<span class="rest-pill">'+(dayMode(cur)==
 if(cur===todayDay)pills+='<span class="today-pill">TODAY</span>';
 $('restLbl').innerHTML=pills;
 const c=dayCompletion(cur);
-$('ringPct').textContent=c.pct+'%';
-$('ringTitle').textContent=d.title||dayName(cur);
-$('ringSub').textContent=c.done+' of '+c.total+' tasks complete';
-$('ringArc').style.strokeDashoffset=264-264*(c.pct/100);
+$('dayProg').style.width=c.pct+'%';
+$('dayProgTxt').textContent=c.total?c.done+' of '+c.total+' done':'';
 renderModeBar();
 renderLightBar();
 $('amCard').innerHTML=am.length?renderCard(cur,'am',am):'';
@@ -554,6 +545,7 @@ bindTasks();
 const w=S.weights.find(x=>x.day_num===cur);
 $('weightInput').value=w?w.weight_kg:'';
 renderChecklist();
+renderStart();
 }
 function renderPlan(){
 let h='';
@@ -673,6 +665,7 @@ function resetDay(){
 const am=visibleTasks(cur,'am').map(x=>x.i),pm=visibleTasks(cur,'pm').map(x=>x.i);
 am.forEach(i=>{if(taskDone(cur,'am',i)){upsertTP(cur,'am',i,false);api('/api/task',{cycle_id:cid(),day_num:cur,session:'am',task_index:i,done:false});}});
 pm.forEach(i=>{if(taskDone(cur,'pm',i)){upsertTP(cur,'pm',i,false);api('/api/task',{cycle_id:cid(),day_num:cur,session:'pm',task_index:i,done:false});}});
+(S.sets||[]).filter(r=>r.cycle_id===cid()&&r.day_num===cur&&r.sets.some(x=>x.d)).forEach(r=>{r.sets.forEach(x=>{x.d=false;});queueSets(r);});
 renderToday();toast('Day reset');
 }
 function saveWeight(){
