@@ -1,9 +1,10 @@
-import { sql, json, readBody } from './_db.js';
-import { getUser } from './_auth.js';
+import { sql, json, fail, readBody } from './_db.js';
+import { getUser, isAdmin } from './_auth.js';
+import { allow, clientIp } from './_limit.js';
 
 // Public intake form.
 // POST /api/intake  -> anyone can submit (no login)
-// GET  /api/intake  -> logged-in users only: list all submissions
+// GET  /api/intake  -> admins only (ADMIN_USER_IDS): list all submissions
 
 let tableReady = false;
 async function ensureTable() {
@@ -27,6 +28,7 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       const auth = getUser(req);
       if (!auth) return json(res, 401, { error: 'Not authenticated' });
+      if (!isAdmin(auth)) return json(res, 403, { error: 'Only the coach can see submissions' });
       const rows = await sql`SELECT id, full_name, contact, answers, created_at FROM intake_forms ORDER BY created_at DESC LIMIT 500`;
       return json(res, 200, { rows });
     }
@@ -41,12 +43,13 @@ export default async function handler(req, res) {
       if (raw.length > 20000) return json(res, 413, { error: 'Form too large' });
       const fullName = str(answers.full_name, 120);
       if (!fullName) return json(res, 400, { error: 'Name is required' });
+      if (!(await allow('intake:' + clientIp(req), 10, 3600))) return json(res, 429, { error: 'Too many forms sent. Try again later.' });
       const rows = await sql`INSERT INTO intake_forms (full_name, contact, answers) VALUES (${fullName}, ${str(answers.contact, 200)}, ${raw}::jsonb) RETURNING id, created_at`;
       return json(res, 200, { ok: true, id: rows[0].id, created_at: rows[0].created_at });
     }
 
     return json(res, 405, { error: 'GET or POST only' });
   } catch (e) {
-    json(res, 500, { error: String(e.message || e) });
+    fail(res, e);
   }
 }
