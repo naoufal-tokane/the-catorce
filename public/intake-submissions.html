@@ -82,6 +82,7 @@
       return;
     }
     const d = await r.json();
+    if (r.status === 403) { $('list').innerHTML = '<div class="empty">' + esc(d.error) + '</div>'; return; }
     if (!r.ok) throw new Error(d.error || 'Error');
     rows = d.rows || [];
     $('toolbar').hidden = false;
