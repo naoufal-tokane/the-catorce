@@ -325,7 +325,7 @@ const diff=Math.round((now-start)/86400000);
 todayDay=(isNaN(diff)||diff<0)?1:(diff>13?14:diff+1);
 finishedDays=(isNaN(diff)||diff<0)?0:Math.min(diff,14);
 }
-function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 // ---- Strength logging: exercises written as sets x reps (e.g. "Bench press 4x6-8") get a max-weight box;
 // pull-ups / dips / push-ups written in sets get a best-reps box. Saved in task_progress.weight_kg / reps.
 function metricKind(t){const s=String(t);
@@ -615,7 +615,7 @@ h+='</div><div class="heatkey"><span><i class="full"></i>All done</span><span><i
 $('sBreak').innerHTML=h;$('sBreak').querySelectorAll('[data-hd]').forEach(b=>{b.onclick=()=>{cur=+b.dataset.hd;showTab('today');renderToday();window.scrollTo(0,0);};});
 let hh='';
 if(!S.history||!S.history.length){hh='<div class="sline"><span style="color:var(--muted)">No finished cycles yet</span><span></span></div>';}
-else{S.history.slice().reverse().forEach(c=>{const sm=c.summary||{};const pc=sm.pct!=null?Math.max(0,Math.min(100,+sm.pct)):null;hh+='<div class="cyc"><span class="cl">Cycle '+c.cycle_num+'<small>'+String(c.start_date||'').slice(0,10)+'</small></span><div class="cbar"><i style="width:'+(pc||0)+'%"></i></div><span class="cp">'+(pc!=null?pc+'%':'—')+'</span></div>'+(sm.up!=null?'<div class="ph-meta" style="font-size:11px;color:var(--muted);margin:-4px 0 4px 86px">\u2191'+sm.up+' up \u00b7 \u2193'+sm.down+' down</div>':'');});}
+else{S.history.slice().reverse().forEach(c=>{const sm=c.summary||{};const pc=sm.pct!=null?Math.max(0,Math.min(100,+sm.pct)):null;hh+='<div class="cyc"><span class="cl">Cycle '+c.cycle_num+'<small>'+String(c.start_date||'').slice(0,10)+'</small></span><div class="cbar"><i style="width:'+(pc||0)+'%"></i></div><span class="cp">'+(pc!=null?pc+'%':'—')+'</span></div>'+(sm.up!=null?'<div class="ph-meta" style="font-size:11px;color:var(--muted);margin:-4px 0 4px 86px">\u2191'+esc(sm.up)+' up \u00b7 \u2193'+esc(sm.down)+' down</div>':'');});}
 $('histList').innerHTML=hh;renderRecords();renderProgress();
 }
 // ---- Progress vs last time for this cycle: every logged value compared with the previous counted one.
