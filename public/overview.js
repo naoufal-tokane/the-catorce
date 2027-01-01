@@ -43,7 +43,7 @@ function renderPlan() {
   const el = $('planView');
   if (!el || !S.cycle) return;
   if (planDay == null) planDay = todayDay;
-  const n = planDay, d = dayData(n), c = dayCompletion(n), st = dayState(n), date = dayDate(n), mode = dayMode(n), kept = (S.kept || []).some(x => x.day_num === n), empty = !kept && !d.sessions.length;
+  const n = planDay, d = dayData(n), c = dayCompletion(n), st = dayState(n), date = dayDate(n), mode = dayMode(n), kept = (S.kept || []).some(x => x.day_num === n && JSON.stringify(x.sessions) !== JSON.stringify(S.plan[n].sessions)), empty = !kept && !d.sessions.length;
   let cells = '';
   for (let i = 1; i <= 7; i++) cells += '<span class="pwd" aria-hidden="true">' + WEEKDAYS[dayDate(i).getDay()].charAt(0) + '</span>';
   for (let i = 1; i <= 14; i++) {
