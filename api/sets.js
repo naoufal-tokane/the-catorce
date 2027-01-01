@@ -1,6 +1,7 @@
 import { sql, json, fail, intIn, readBody } from './_db.js';
 import { getUser } from './_auth.js';
 import { ensureSets } from './_sets.js';
+import { SESSION_ID } from './_plan.js';
 
 // Returns clean sets, or null if anything is out of range.
 function clean(list) {
@@ -23,7 +24,7 @@ export default async function handler(req, res) {
   try {
     const { cycle_id, day_num, session, task_index, task_label, sets } = await readBody(req);
     const list = clean(sets);
-    if (cycle_id == null || !intIn(day_num, 1, 14) || !['am', 'pm'].includes(session) || !intIn(task_index, 0, 199) || typeof task_label !== 'string' || !task_label || !list)
+    if (cycle_id == null || !intIn(day_num, 1, 14) || !SESSION_ID.test(session) || !intIn(task_index, 0, 199) || typeof task_label !== 'string' || !task_label || !list)
       return json(res, 400, { error: 'Invalid payload' });
     const own = await sql`SELECT id FROM cycles WHERE id = ${cycle_id} AND user_id = ${auth.id}`;
     if (!own[0]) return json(res, 403, { error: 'Forbidden' });
