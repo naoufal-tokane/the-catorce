@@ -1,4 +1,4 @@
-import { sql, json } from './_db.js';
+import { sql, json, fail } from './_db.js';
 import { getUser } from './_auth.js';
 export default async function handler(req, res) {
   const auth = getUser(req);
@@ -24,6 +24,6 @@ export default async function handler(req, res) {
     const user = { id: auth.id, email: p.email || auth.email, first_name: p.first_name || null, last_name: p.last_name || null };
     json(res, 200, { user, cycle, days, task_progress, weights, checklist: [], history, records, light, has_program: days.length > 0 });
   } catch (e) {
-    json(res, 500, { error: String(e.message || e) });
+    fail(res, e);
   }
 }
