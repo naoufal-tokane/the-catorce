@@ -189,6 +189,7 @@ html,body{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,A
 .is-test .header,.is-test .authwrap,.is-test .sheetbg{top:var(--testbar)}
 </style>
 <link rel="stylesheet" href="/session.css"/>
+<link rel="stylesheet" href="/overview.css"/>
 </head>
 <body>
 <div id="authWrap" class="authwrap" style="display:none"><div class="authcard"><img class="authlogo" src="/logo.svg" alt="Catorce" width="64" height="64"><h2 id="authTitle">Welcome back</h2><p class="sub tagline">14 days. Then beat them.</p><p class="sub" id="authSub">Log in to Catorce</p><label>Email</label><input type="email" id="authEmail" autocomplete="email" placeholder="you@example.com"><label>Password</label><input type="password" id="authPassword" autocomplete="current-password" placeholder="At least 8 characters"><button class="primary" id="authSubmit">Log in</button><div class="err" id="authErr"></div><div class="toggle" id="authToggle">New here? <a id="authSwitch">Create an account</a></div></div></div><header class="header"><button class="logoutbtn" id="logoutBtn" style="display:none">Log out</button>
@@ -199,6 +200,7 @@ html,body{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,A
 <section id="today" class="screen active">
 <div class="startbar" id="startBar" hidden></div>
 <div class="wrap">
+<div id="overBar"></div>
 <div class="daynav">
 <div class="daylabel">
 <div class="d" id="dayNumLbl">Monday</div>
@@ -226,44 +228,12 @@ html,body{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,A
 </div>
 </section>
 <section id="plan" class="screen">
-<div class="wrap">
-<div id="planList"></div>
-</div>
+<div class="wrap" id="planView"></div>
 </section>
 <section id="summary" class="screen">
 <div class="wrap">
-<div class="statgrid">
-<div class="stat"><div class="v" id="sPct">—</div><div class="k">Completion so far</div></div>
-<div class="stat"><div class="v" id="sTasks">0/0</div><div class="k">Tasks done (full cycle)</div></div>
-<div class="stat"><div class="v" id="sBest">—</div><div class="k">Best day</div></div>
-<div class="stat"><div class="v" id="sWorst">—</div><div class="k">Worst day</div></div>
-</div>
-<div class="sumcard">
-<h3>Weight progress</h3>
-<div class="wchart" id="weightChart"></div>
-<div class="sline"><span>Start</span><span id="wStart">—</span></div>
-<div class="sline"><span>Latest</span><span id="wEnd">—</span></div>
-<div class="sline"><span>Change</span><span id="wDelta">—</span></div>
-</div>
-<div class="sumcard">
-<h3>Progress vs last time (this cycle)</h3>
-<div id="progList"></div>
-</div>
-<div class="sumcard">
-<h3>Your 14 days</h3>
-<div id="sBreak"></div></div>
-
-<div class="actions">
-<button class="btn-primary" id="finishCycle">Finish cycle · Start new</button>
-</div>
-<div class="sumcard">
-<h3>Personal records</h3>
-<div id="prList"></div>
-</div>
-<div class="sumcard">
-<h3>Cycles compared</h3>
-<div id="histList"></div>
-</div>
+<div id="sumView"></div>
+<button type="button" class="sfinish" id="finishCycle">Finish this cycle early</button>
 </div>
 </section>
 </main>
@@ -274,6 +244,7 @@ html,body{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,A
 </nav>
 <div class="toast" id="toast"></div>
 <script src="/session.js"></script>
+<script src="/overview.js"></script>
 <script>
 const DOW=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 function dayName(n){
@@ -532,7 +503,7 @@ $('dayNumLbl').textContent=dayName(cur);
 $('dayTitleLbl').textContent=d.title||'';
 let pills=d.is_rest?'<span class="rest-pill">REST DAY</span>':'';
 if(hasModes(cur)&&dayMode(cur))pills+='<span class="rest-pill">'+(dayMode(cur)==='match'?'MATCH':'NO MATCH')+'</span>';
-if(cur===todayDay)pills+='<span class="today-pill">TODAY</span>';
+if(cur===todayDay&&!cycleOver())pills+='<span class="today-pill">TODAY</span>';
 $('restLbl').innerHTML=pills;
 const c=dayCompletion(cur);
 $('dayProg').style.width=c.pct+'%';
@@ -546,18 +517,7 @@ const w=S.weights.find(x=>x.day_num===cur);
 $('weightInput').value=w?w.weight_kg:'';
 renderChecklist();
 renderStart();
-}
-function renderPlan(){
-let h='';
-for(let n=1;n<=14;n++){
-const d=dayData(n);
-const c=dayCompletion(n);
-h+='<div class="planrow'+(n===todayDay?' istoday':'')+'" data-day="'+n+'"><div class="num">'+esc(dayName(n))+'</div><div class="mid"><div class="pt">'+esc(d.title||dayName(n))+(n===todayDay?' · TODAY':'')+'</div><div class="pw">Week '+(d.week||WEEK(n))+(d.is_rest?' · Rest day':'')+(hasModes(n)?(dayMode(n)==='match'?' · Match':dayMode(n)==='nomatch'?' · No match':' · Match not chosen'):'')+' · '+c.done+'/'+c.total+'</div><div class="bar"><i style="width:'+c.pct+'%"></i></div></div></div>';
-}
-$('planList').innerHTML=h;
-$('planList').querySelectorAll('[data-day]').forEach(el=>{
-el.onclick=()=>{cur=+el.dataset.day;showTab('today');renderToday();window.scrollTo(0,0);};
-});
+renderOver();
 }
 function computeSummary(){
 let done=0,total=0,soFarDone=0,soFarTotal=0,best={n:0,pct:-1},worst={n:0,pct:101};
@@ -590,35 +550,10 @@ let d='';pts.forEach((p,i)=>{d+=(i?' L':'M')+sx(p.x).toFixed(1)+' '+sy(p.y).toFi
 let dots='';pts.forEach(p=>{dots+='<circle cx="'+sx(p.x).toFixed(1)+'" cy="'+sy(p.y).toFixed(1)+'" r="2.5" fill="var(--accent-bright)"></circle>';});
 el.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" width="100%" height="'+H+'" preserveAspectRatio="none"><path d="'+d+'" fill="none" stroke="var(--accent-bright)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>'+dots+'</svg>';
 }
-function renderSummary(){
-const s=computeSummary();
-renderWeightChart();
-$('sPct').textContent=s.pctSoFar!=null?s.pctSoFar+'%':'—';
-$('sTasks').textContent=s.done+'/'+s.total;
-$('sBest').textContent=s.best.pct>=0?dayName(s.best.n)+' ·'+s.best.pct+'%':'—';
-$('sWorst').textContent=s.worst.pct<=100?dayName(s.worst.n)+' ·'+s.worst.pct+'%':'—';
-$('wStart').textContent=s.wStart!=null?s.wStart+' kg':'—';
-$('wEnd').textContent=s.wEnd!=null?s.wEnd+' kg':'—';
-$('wDelta').textContent=(s.wStart!=null&&s.wEnd!=null)?((s.wEnd-s.wStart>=0?'+':'')+(s.wEnd-s.wStart).toFixed(1)+' kg'):'—';
-let h='';
-// 14-day heatmap: shade by completion; dashed = rest day, amber ring = light day, outline = today. Tap a day to open it.
-h+='<div class="heat">';s.per.forEach(p=>{const d=dayData(p.n);const lt=isLight(cid(),p.n);const k=(p.total&&p.pct>=100)?'full':p.pct>=50?'mid':p.pct>0?'part':(d.is_rest?'rest':'none');h+='<button type="button" class="hc '+k+(lt?' light':'')+(p.n===todayDay?' now':'')+'" data-hd="'+p.n+'" aria-label="'+esc(dayName(p.n))+': '+p.done+' of '+p.total+' done'+(lt?', light day':'')+'">'+p.n+'</button>';});
-h+='</div><div class="heatkey"><span><i class="full"></i>All done</span><span><i class="mid"></i>Half or more</span><span><i class="part"></i>Started</span><span><i class="lightk"></i>Light day</span><span><i class="restk"></i>Rest</span></div>';
-$('sBreak').innerHTML=h;$('sBreak').querySelectorAll('[data-hd]').forEach(b=>{b.onclick=()=>{cur=+b.dataset.hd;showTab('today');renderToday();window.scrollTo(0,0);};});
-let hh='';
-if(!S.history||!S.history.length){hh='<div class="sline"><span style="color:var(--muted)">No finished cycles yet</span><span></span></div>';}
-else{S.history.slice().reverse().forEach(c=>{const sm=c.summary||{};const pc=sm.pct!=null?Math.max(0,Math.min(100,+sm.pct)):null;hh+='<div class="cyc"><span class="cl">Cycle '+c.cycle_num+'<small>'+String(c.start_date||'').slice(0,10)+'</small></span><div class="cbar"><i style="width:'+(pc||0)+'%"></i></div><span class="cp">'+(pc!=null?pc+'%':'—')+'</span></div>'+(sm.up!=null?'<div class="ph-meta" style="font-size:11px;color:var(--muted);margin:-4px 0 4px 86px">\u2191'+esc(sm.up)+' up \u00b7 \u2193'+esc(sm.down)+' down</div>':'');});}
-$('histList').innerHTML=hh;renderRecords();renderProgress();
-}
 // ---- Progress vs last time for this cycle: every logged value compared with the previous counted one.
 function computeProgress(){const out={up:0,down:0,same:0,downs:[]};(S.records||[]).filter(r=>r.cycle_id===cid()&&!isLight(r.cycle_id,r.day_num)).forEach(r=>{['weight_kg','reps','distance_km','time_s'].forEach(f=>{if(r[f]==null||r[f]==='')return;const h=history(r.task_label,r.day_num,f);if(!h||h.last==null)return;const ch=Math.round((+r[f]-h.last)*100)/100;const d=FIELDS[f].better*ch;if(d>0)out.up++;else if(d<0){out.down++;out.downs.push({label:r.task_label,f,ch,day:r.day_num});}else out.same++;});});out.downs.sort((a,b)=>a.day-b.day);return out;}
-function renderProgress(){const el=$('progList');if(!el)return;const p=computeProgress();if(!p.up&&!p.down&&!p.same){el.innerHTML='<div class="sline"><span style="color:var(--muted)">Log an exercise a second time to compare with last time</span><span></span></div>';return;}
-let h='<div class="progstats"><div class="ps up"><b>'+p.up+'</b><span>\u2691 Up</span></div><div class="ps down"><b>'+p.down+'</b><span>\u2691 Down</span></div><div class="ps"><b>'+p.same+'</b><span>Same</span></div></div>';
-if(p.downs.length)h+='<div class="proghead">Went down</div>'+p.downs.map(d=>'<div class="sline"><span>'+esc(d.label.charAt(0).toUpperCase()+d.label.slice(1))+'</span><span class="down">\u2691 '+(d.ch>0?'+':'\u2212')+esc(fmtVal(d.f,Math.abs(d.ch)))+' \u00b7 '+esc(dayName(d.day))+'</span></div>').join('');
-el.innerHTML=h;}
 // ---- Exercise charts: tap a personal record to see that exercise across all cycles (light days left out).
 // One point per session (best value that day); the best session is the green dot; Cn marks where each cycle starts.
-let _openChart=null;
 function chartFieldFor(t){const fs=metricFields(t);if(!fs.length)return null;const key=metricKey(t);const f=fs.find(f=>exSeries(key,f).length);return f?{key,f}:null;}
 // Opens an exercise's chart in a panel over the current screen (close with ×, a tap outside, or Esc).
 const FIELD_NAMES={weight_kg:'Weight',reps:'Reps',distance_km:'Distance',time_s:'Time'};
@@ -640,20 +575,14 @@ let cl='';let prevC=null;pts.forEach((p,i)=>{if(p.c!==prevC){const x=sx(i).toFix
 let dots='';pts.forEach((p,i)=>{const b=p.v===bestV;dots+='<circle cx="'+sx(i).toFixed(1)+'" cy="'+sy(p.v).toFixed(1)+'" r="'+(b?4:2.8)+'" class="'+(b?'exbest':'exdot')+'"><title>Cycle '+p.c+', day '+p.d+': '+fmtVal(f,p.v)+'</title></circle>';});
 const first=pts[0].v,last=pts[pts.length-1].v,ch=Math.round((last-first)*100)/100,good=FIELDS[f].better*ch>0;
 return '<div class="exchart"><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(label)+' over time">'+g+cl+'<path d="'+path+'" class="exline"/>'+dots+'</svg><div class="exnote">'+pts.length+' sessions · first '+fmtVal(f,first)+' → latest '+fmtVal(f,last)+(ch?' <b class="'+(good?'up':'down')+'">('+(ch>0?'+':'−')+fmtVal(f,Math.abs(ch))+')</b>':'')+'</div></div>';}
-function renderRecords(){const el=$('prList');if(!el)return;const by={};(S.records||[]).filter(r=>!isLight(r.cycle_id,r.day_num)).forEach(r=>{['weight_kg','reps','distance_km','time_s'].forEach(f=>{if(r[f]==null||!(+r[f]>0))return;const k=r.task_label+'|'+f;const b=by[k];if(!b||(FIELDS[f].better>0?+r[f]>+b.v:+r[f]<+b.v))by[k]={label:r.task_label,f,v:+r[f],c:r.cycle_num,d:r.day_num};});});
-const list=Object.values(by).sort((a,b)=>(isCircuitKey(b.label)?1:0)-(isCircuitKey(a.label)?1:0)||a.label.localeCompare(b.label)); // circuit times first
-// An exercise logged in more than one unit (sled: kg and seconds) gets a row per unit, so name the unit.
-const rowsPer={};list.forEach(p=>{rowsPer[p.label]=(rowsPer[p.label]||0)+1;});
-if(!list.length){el.innerHTML='<div class="sline"><span style="color:var(--muted)">Log weights, reps, km or times on your exercises to see your records here</span><span></span></div>';return;}
-el.innerHTML=list.map((p,i)=>{const op=_openChart===p.label+'|'+p.f;return '<div class="prrow'+(op?' open':'')+'" data-pr="'+i+'"><span>'+esc(p.label.charAt(0).toUpperCase()+p.label.slice(1)+(rowsPer[p.label]>1?' \u00b7 '+FIELD_NAMES[p.f].toLowerCase():''))+'</span><span><b>'+fmtVal(p.f,p.v)+'</b> · cycle '+p.c+', day '+p.d+'<span class="chev">\u203a</span></span></div>'+(op?exChartHTML(p.label,p.f):'');}).join('');
-el.querySelectorAll('[data-pr]').forEach(r=>{r.onclick=()=>{const p=list[+r.dataset.pr];const k=p.label+'|'+p.f;_openChart=_openChart===k?null:k;renderRecords();};});}
 function showTab(t){
 ['today','plan','summary'].forEach(x=>$(x).classList.toggle('active',t===x));
 $('tabToday').classList.toggle('active',t==='today');
 $('tabPlan').classList.toggle('active',t==='plan');
 $('tabSummary').classList.toggle('active',t==='summary');
-if(t==='plan')renderPlan();
-if(t==='summary')renderSummary();
+if(t==='plan'){planDay=null;renderPlan();}
+if(t==='summary'){sumPage='main';renderSummary();}
+window.scrollTo(0,0);
 }
 function markAll(){
 const am=visibleTasks(cur,'am').map(x=>x.i),pm=visibleTasks(cur,'pm').map(x=>x.i);
