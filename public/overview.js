@@ -10,6 +10,19 @@ function dayDate(n) {
   return d;
 }
 
+// True once all 14 days have passed and the cycle has not been finished yet.
+const cycleOver = () => finishedDays >= 14;
+function overHTML() {
+  return cycleOver() ? '<div class="overbar"><p><b>Cycle ' + S.cycle.cycle_num + ' is over</b>Finish it to start the next one.</p><button type="button" data-over="1">Start next</button></div>' : '';
+}
+function renderOver() {
+  const el = $('overBar');
+  if (!el) return;
+  el.innerHTML = S.cycle ? overHTML() : '';
+  const b = el.querySelector('button');
+  if (b) b.onclick = finishCycle;
+}
+
 // ---- Plan
 let planDay = null;
 // What a day looks like at a glance: done, part, missed, todo, rest or match (match not chosen yet).
@@ -34,18 +47,19 @@ function renderPlan() {
   for (let i = 1; i <= 14; i++) {
     const k = dayState(i), q = dayCompletion(i), t = dayDate(i), light = isLight(cid(), i);
     const words = { done: 'all done', part: q.done + ' of ' + q.total + ' done', missed: 'missed', todo: 'to do', rest: 'rest', match: 'match not chosen' }[k];
-    cells += '<button type="button" class="pcell ' + k + (i === todayDay ? ' now' : '') + '" data-day="' + i + '" aria-pressed="' + (i === n) + '" aria-label="' + esc(WEEKDAYS[t.getDay()] + ' ' + t.getDate() + ', ' + (dayData(i).title || '') + ', ' + words + (light ? ', light day' : '')) + '"><span class="pring" style="--p:' + q.pct + '"><b>' + t.getDate() + '</b></span>' + (light ? '<i></i>' : '') + '</button>';
+    cells += '<button type="button" class="pcell ' + k + (i === todayDay && !cycleOver() ? ' now' : '') + '" data-day="' + i + '" aria-pressed="' + (i === n) + '" aria-label="' + esc(WEEKDAYS[t.getDay()] + ' ' + t.getDate() + ', ' + (dayData(i).title || '') + ', ' + words + (light ? ', light day' : '')) + '"><span class="pring" style="--p:' + q.pct + '"><b>' + t.getDate() + '</b></span>' + (light ? '<i></i>' : '') + '</button>';
   }
   const state = st === 'match' ? 'Are you playing?' : st === 'done' ? 'All done' : st === 'part' ? c.done + ' of ' + c.total + ' done' : st === 'missed' ? 'Missed' : d.is_rest ? 'Rest day' : c.total ? c.total + ' things to do' : 'Nothing planned';
-  el.innerHTML = '<div class="phead"><h2>Cycle ' + S.cycle.cycle_num + '</h2><span>Day ' + todayDay + ' of 14</span></div><div class="pgrid">' + cells + '</div>'
-    + '<p class="pdate">' + WEEKDAYS[date.getDay()] + ' ' + date.getDate() + ' ' + MONTHS[date.getMonth()] + (n === todayDay ? ', today' : '') + '</p><h3 class="ptitle">' + esc(d.title || WEEKDAYS[date.getDay()]) + '</h3><p class="pstate ' + st + '">' + state + (isLight(cid(), n) ? ', light day' : '') + '</p>'
+  el.innerHTML = '<div class="phead"><h2>Cycle ' + S.cycle.cycle_num + '</h2><span>' + (cycleOver() ? '14 days done' : 'Day ' + todayDay + ' of 14') + '</span></div>' + overHTML() + '<div class="pgrid">' + cells + '</div>'
+    + '<p class="pdate">' + WEEKDAYS[date.getDay()] + ' ' + date.getDate() + ' ' + MONTHS[date.getMonth()] + (n === todayDay && !cycleOver() ? ', today' : '') + '</p><h3 class="ptitle">' + esc(d.title || WEEKDAYS[date.getDay()]) + '</h3><p class="pstate ' + st + '">' + state + (isLight(cid(), n) ? ', light day' : '') + '</p>'
     + (hasModes(n) ? '<div class="modebtns pmode"><button type="button" data-mode="match" class="' + (mode === 'match' ? 'on' : '') + '" aria-pressed="' + (mode === 'match') + '">Match</button><button type="button" data-mode="nomatch" class="' + (mode === 'nomatch' ? 'on' : '') + '" aria-pressed="' + (mode === 'nomatch') + '">No match</button></div>' : '')
     + '<ul class="ptasks">' + tasks.slice(0, 6).map(t => '<li class="' + (t.done ? 'ok' : '') + '">' + esc(t.name) + (t.done ? '<span aria-label="done">\u2713</span>' : '') + '</li>').join('') + '</ul>' + (tasks.length > 6 ? '<p class="pmore">and ' + (tasks.length - 6) + ' more</p>' : '')
-    + '<div class="startbar' + (n === todayDay ? '' : ' calm') + '"><button type="button" data-open="1">' + (n === todayDay ? 'Open today' : n < todayDay ? 'See this day' : 'Open this day') + '</button></div>';
+    + '<div class="startbar' + (n === todayDay && !cycleOver() ? '' : ' calm') + '"><button type="button" data-open="1">' + (n === todayDay && !cycleOver() ? 'Open today' : n <= finishedDays ? 'See this day' : 'Open this day') + '</button></div>';
   el.onclick = e => {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.day) { planDay = +b.dataset.day; renderPlan(); const g = el.querySelector('[data-day="' + planDay + '"]'); if (g) g.focus({ preventScroll: true }); }
+    else if (b.dataset.over) finishCycle();
     else if (b.dataset.mode) { setMode(planDay, b.dataset.mode); renderPlan(); }
     else if (b.dataset.open) { cur = planDay; showTab('today'); renderToday(); window.scrollTo(0, 0); }
   };
@@ -94,7 +108,7 @@ function renderSummary() {
   const prev = (S.history || []).slice().sort((a, b) => b.cycle_num - a.cycle_num).map(c => c.summary && c.summary.wEnd).find(w => w != null);
   const w = s.wEnd != null ? s.wEnd : prev != null ? +prev : null, from = s.wEnd == null ? null : prev != null ? +prev : s.wStart, dw = from == null ? null : Math.round((w - from) * 10) / 10;
   const wText = s.wEnd == null ? 'Last cycle. Log it on Today' : dw == null ? '' : dw === 0 ? 'Same as ' + (prev != null ? 'last cycle' : 'the start') : Math.abs(dw) + ' kg ' + (dw < 0 ? 'less' : 'more') + ' than ' + (prev != null ? 'last cycle' : 'at the start');
-  el.innerHTML = '<p class="pdate">Cycle ' + S.cycle.cycle_num + ', day ' + todayDay + ' of 14</p><h2 class="shead">' + head + '</h2>'
+  el.innerHTML = '<p class="pdate">Cycle ' + S.cycle.cycle_num + (cycleOver() ? ', 14 days done' : ', day ' + todayDay + ' of 14') + '</p><h2 class="shead">' + head + '</h2>'
     + (all ? '<div class="sseg">' + seg(p.up, 'up', 'up') + seg(p.same, 'same', 'same') + seg(p.down, 'down', 'down') + '</div><p class="snote">Each result compared with the time before</p>'
       + '<div class="stabsrow"><button type="button" data-tab="down" aria-pressed="' + (tab === 'down') + '">Went down</button><button type="button" data-tab="best" aria-pressed="' + (tab === 'best') + '">New bests</button></div><div class="slist">' + rows + '</div>'
       : '<p class="snote">Log an exercise a second time and you\u2019ll see here if you improved.</p>')
