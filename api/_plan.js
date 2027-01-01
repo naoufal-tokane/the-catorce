@@ -16,6 +16,11 @@ export async function ensurePlan() {
     sessions JSONB NOT NULL,
     PRIMARY KEY (cycle_id, day_num)
   )`;
+  // The table only accepted am, pm and mode. task.js checks the name of the session now.
+  await sql`DO $$ DECLARE c TEXT; BEGIN
+    FOR c IN SELECT conname FROM pg_constraint WHERE conrelid = 'task_progress'::regclass AND contype = 'c' AND pg_get_constraintdef(oid) LIKE '%session%'
+    LOOP EXECUTE 'ALTER TABLE task_progress DROP CONSTRAINT ' || quote_ident(c); END LOOP;
+  END $$`;
   ready = true;
 }
 export const SESSION_ID = /^(am|pm|s([3-9]|1\d))$/;
