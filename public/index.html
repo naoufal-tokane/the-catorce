@@ -187,6 +187,42 @@ html,body{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,A
 .is-test::before{content:"TEST SITE - changes here don't affect the live app";position:fixed;top:0;left:0;right:0;z-index:200;height:var(--testbar);padding-top:env(safe-area-inset-top);display:flex;align-items:center;justify-content:center;background:#FFB020;color:#0B0F0C;font-size:12px;font-weight:700;pointer-events:none}
 .is-test body{padding-top:var(--testbar)}
 .is-test .header,.is-test .authwrap,.is-test .sheetbg{top:var(--testbar)}
+/* ---- Set-by-set logging and rest timer */
+.setsbtn{min-height:40px;min-width:92px;padding:0 10px;border-radius:12px;border:1px solid #3A443B;background:transparent;color:var(--text);font:600 13px Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.setsbtn.full{border-color:var(--accent);color:var(--accent)}
+.setscreen{position:fixed;inset:0;z-index:90;background:var(--bg);display:flex;flex-direction:column}
+.setbody{flex:1;min-height:0;overflow:auto;width:100%;max-width:520px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 16px 20px}
+.settop{display:flex;align-items:center;gap:12px;margin-bottom:14px;font-size:14px;font-weight:600;color:var(--muted)}
+.setback{width:44px;height:44px;flex:0 0 auto;border-radius:14px;border:1px solid var(--border);background:transparent;color:var(--text);font-size:24px;line-height:1;cursor:pointer}
+.setseg{flex:1;display:flex;gap:5px}.setseg i{flex:1;height:6px;border-radius:3px;background:#2A322B}.setseg i.on{background:var(--accent)}
+.setbody h2{margin:0;font-family:var(--display);font-size:28px;line-height:34px;letter-spacing:-.02em}
+.settarget{margin:4px 0 0;font-size:15px}.setlast{margin:2px 0 14px;font-size:14px;color:var(--muted);line-height:1.4}
+.sethd,.setrow{display:grid;grid-template-columns:16px minmax(0,1.1fr) minmax(0,1fr) 48px;gap:8px;align-items:center}
+.setgrid.bw .sethd,.setgrid.bw .setrow{grid-template-columns:16px minmax(0,1fr) 48px}
+.sethd{font-size:13px;color:var(--muted);text-align:center;margin-bottom:6px}
+.setrow{margin-bottom:8px}.setrow>b{font-family:var(--display);color:var(--muted);text-align:center}
+.stp{display:flex;height:52px;border:1px solid var(--border);border-radius:16px;background:var(--card);overflow:hidden}
+.stp button{width:42px;flex:0 0 auto;border:0;background:transparent;color:var(--text);font-size:22px;cursor:pointer;touch-action:manipulation}
+.stp input{flex:1;min-width:0;width:0;border:0;background:transparent;color:var(--text);text-align:center;font-family:var(--display);font-size:18px;font-weight:700;padding:0}
+.stp:focus-within{border-color:var(--accent)}.stp input:focus{outline:none}
+.setrow.next .stp{border-color:var(--accent)}
+.tick{width:48px;height:48px;border-radius:50%;border:2px solid #5D685F;background:transparent;color:var(--ink);font-size:22px;font-weight:800;cursor:pointer;touch-action:manipulation}
+.setrow.next .tick{border-color:var(--accent)}.setrow.done .tick{background:var(--accent);border-color:var(--accent)}
+.setbtns{display:flex;gap:8px;margin:12px 0 18px}.setbtns button,.setrest button{min-height:44px;border-radius:14px;border:1px solid var(--border);background:transparent;color:var(--text);font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
+.setbtns button{flex:1}.setbtns button:disabled{opacity:.4}
+.setrest span{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}.setrest div{display:flex;gap:8px}.setrest button{flex:1}.setrest button.on{border-color:var(--accent);color:var(--accent)}
+.restpanel{flex:0 0 auto;width:100%;max-width:520px;margin:0 auto;box-sizing:border-box;padding:18px 18px calc(18px + env(safe-area-inset-bottom));border-radius:26px 26px 0 0;background:#1B221C;display:flex;flex-direction:column;gap:16px}
+.restpanel h3{margin:0;font-family:var(--display);font-size:24px;line-height:30px}.restpanel p{margin:2px 0 0;font-size:15px;color:#C3CCC4}
+.rptop{display:flex;align-items:center;gap:16px}.rpring{position:relative;width:96px;height:96px;flex:0 0 auto}.rpring svg{transform:rotate(-90deg)}
+.rptime{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--display);font-size:27px;font-variant-numeric:tabular-nums}
+.rpbtns{display:grid;grid-template-columns:1fr 1fr 1.6fr;gap:8px}.rpbtns button,.rpbig{height:52px;border:0;border-radius:16px;background:#2A332B;color:var(--text);font:700 15px Inter,system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+.rpbtns .go,.rpbig{background:var(--accent);color:var(--ink)}
+.restpill{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);z-index:30;display:flex;border-radius:18px;background:#2A332B;border:1px solid #3A443B;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.restpill button{min-height:48px;padding:0 18px;border:0;background:transparent;color:var(--text);font:600 15px Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.restpill b{font-variant-numeric:tabular-nums;color:var(--accent)}.rpskip{border-left:1px solid #3A443B!important;color:#C3CCC4!important}
+.is-test .setscreen{top:var(--testbar)}
+body:has(.restpill) .toast{bottom:152px}body:has(.setscreen) .toast{top:84px;bottom:auto;z-index:95;color:var(--ink)}
+@media(max-width:359px){.stp button{width:30px}.stp input{font-size:16px}.sethd,.setrow{gap:6px}}
 </style>
 </head>
 <body>
@@ -294,7 +330,7 @@ return DOW[((n-1)%7+1)%7];
 }
 const CHECK_ITEMS=['Both sessions done (or autoregulated)','8–9 h sleep','10 min mobility + prehab','Logged how I feel'];
 const WEEK=d=>d<=7?1:2;
-let S={cycle:null,days:[],task_progress:[],weights:[],checklist:[],history:[],records:[],light:[]};
+let S={cycle:null,days:[],task_progress:[],weights:[],checklist:[],history:[],records:[],light:[],sets:[]};
 let cur=1, todayDay=1;
 const $=id=>document.getElementById(id);
 const api=(p,b)=>fetch(p,b?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:undefined).then(r=>r.json());
@@ -386,8 +422,8 @@ const key=metricKey(label);
 // keep the in-memory records in sync so Last/Best and "New best!" update immediately
 S.records=S.records||[];let rec=S.records.find(q=>q.cycle_id===cid()&&q.day_num===n&&q.session===s&&q.task_index===i);if(!rec){rec={cycle_id:cid(),cycle_num:cycleNum(),day_num:n,session:s,task_index:i};S.records.push(rec);}rec.task_label=key;rec[f]=r[f];
 const k=n+s+i+f;clearTimeout(_mTimers[k]);_mTimers[k]=setTimeout(()=>{const b={cycle_id:cid(),day_num:n,session:s,task_index:i,task_label:key};b[f]=r[f];api('/api/task',b).then(x=>{if(x&&x.ok)toast('Saved');else toast('Save failed');}).catch(()=>toast('Save failed'));},700);}
-function metricHTML(n,s,x){const fs=metricFields(x.t);if(!fs.length)return '';let h='<div class="metric">';fs.forEach(f=>{const F=FIELDS[f];h+='<label class="mf"><input type="text" inputmode="'+(f==='reps'?'numeric':'decimal')+'" autocomplete="off" data-metric="'+f+'" data-sess="'+s+'" data-i="'+x.i+'" value="'+esc(String(metricVal(n,s,x.i,f)))+'" placeholder="'+F.ph+'" aria-label="'+F.lbl+'"><span>'+F.u+'</span></label>';});return h+'</div>';}
-function taskRow(n,sess,x,extraCls,pill){const dn=taskDone(n,sess,x.i);return '<div class="task'+(dn?' done':'')+(extraCls?' '+extraCls:'')+'" data-sess="'+sess+'" data-i="'+x.i+'"><div class="box">'+(dn?'✓':'')+'</div><div class="label">'+esc(x.t)+recHTML(n,sess,x)+'</div>'+(pill?'<span class="dur">'+pill+'</span>':'')+metricHTML(n,sess,x)+'</div>';}
+function metricHTML(n,s,x,noSets){const fs=metricFields(x.t);if(!fs.length)return '';let h='<div class="metric">';fs.forEach(f=>{const F=FIELDS[f];h+='<label class="mf"><input type="text" inputmode="'+(f==='reps'?'numeric':'decimal')+'" autocomplete="off" data-metric="'+f+'" data-sess="'+s+'" data-i="'+x.i+'" value="'+esc(String(metricVal(n,s,x.i,f)))+'" placeholder="'+F.ph+'" aria-label="'+F.lbl+'"><span>'+F.u+'</span></label>';});return h+(noSets?'':setsButton(n,s,x))+'</div>';}
+function taskRow(n,sess,x,extraCls,pill){const dn=taskDone(n,sess,x.i);return '<div class="task'+(dn?' done':'')+(extraCls?' '+extraCls:'')+'" data-sess="'+sess+'" data-i="'+x.i+'"><div class="box">'+(dn?'✓':'')+'</div><div class="label">'+esc(x.t)+recHTML(n,sess,x)+'</div>'+(pill?'<span class="dur">'+pill+'</span>':'')+metricHTML(n,sess,x,extraCls==='station')+'</div>';}
 
 // ---- Circuits: a session with a "Repeat circuit xN" line becomes a timed circuit.
 // Hop and stick (5/side) has no time in its text: about 3 s per landing. A time written in the text wins.
@@ -518,6 +554,7 @@ document.querySelectorAll('#amCard [data-metric],#pmCard [data-metric]').forEach
 inp.onclick=e=>e.stopPropagation();
 inp.oninput=()=>{const ss=inp.dataset.sess,ii=+inp.dataset.i;const d=dayData(cur);const t=parseTasks(ss==='am'?d.am_tasks:d.pm_tasks)[ii];setMetric(cur,ss,ii,inp.dataset.metric,inp.value.trim(),stripTag(t||''));const row=inp.closest('.task');const lb=row&&row.querySelector('.label');if(lb){const old=lb.querySelector('.rec');const tmp=document.createElement('div');tmp.innerHTML=recHTML(cur,ss,{t:stripTag(t||''),i:ii});const nw=tmp.firstChild;if(old&&nw)old.replaceWith(nw);else if(nw)lb.appendChild(nw);}};
 });
+document.querySelectorAll('#amCard [data-sets],#pmCard [data-sets]').forEach(b=>{b.onclick=e=>{e.stopPropagation();const s=b.dataset.sess,i=+b.dataset.sets,d=dayData(cur);openSets(cur,s,i,stripTag(parseTasks(s==='am'?d.am_tasks:d.pm_tasks)[i]||''));};});
 document.querySelectorAll('.circuit [data-ct]').forEach(b=>{b.onclick=e=>{e.stopPropagation();const a=b.dataset.ct;const s=b.closest('.circuit').id.slice(3);if(!CT||CT.key!==ctKey(cur,s)){if(CT&&CT.running){toast('Another circuit is running');return;}CT=ctFresh(cur,s,circuitInfo(visibleTasks(cur,s)));}if(a==='main')ctMain();else if(a==='redo')ctRedo();else if(a==='skip')ctSkip();else ctReset();};});
 if(CT&&CT.n===cur)ctPaint();
 }
@@ -624,6 +661,97 @@ function renderProgress(){const el=$('progList');if(!el)return;const p=computePr
 let h='<div class="progstats"><div class="ps up"><b>'+p.up+'</b><span>\u2691 Up</span></div><div class="ps down"><b>'+p.down+'</b><span>\u2691 Down</span></div><div class="ps"><b>'+p.same+'</b><span>Same</span></div></div>';
 if(p.downs.length)h+='<div class="proghead">Went down</div>'+p.downs.map(d=>'<div class="sline"><span>'+esc(d.label.charAt(0).toUpperCase()+d.label.slice(1))+'</span><span class="down">\u2691 '+(d.ch>0?'+':'\u2212')+esc(fmtVal(d.f,Math.abs(d.ch)))+' \u00b7 '+esc(dayName(d.day))+'</span></div>').join('');
 el.innerHTML=h;}
+// ---- Set-by-set logging: exercises written in sets (4x6-8, 3 sets of 5) that log kg or reps get a "Sets" button.
+// Each set is saved as { w: kg, r: reps, d: done }. The best done set fills the exercise's own box, so Last, Best,
+// flags, records and charts work as before. Ticking the last set ticks the exercise.
+function setPlan(t){const fs=metricFields(t);if(!fs.length||fs.includes('time_s')||fs.includes('distance_km'))return null;const s=String(t).replace(/\([^)]*\)/g,' ');
+let m=s.match(/\b(\d+)\s*x\s*(\d+)(?:\s*-\s*(\d+))?/i)||s.match(/\b(\d+)\s*sets?\b(?:\s*of\s*(\d+)(?:\s*-\s*(\d+))?)?/i);if(!m)return null;
+return {n:Math.max(1,Math.min(10,+m[1])),lo:m[2]?+m[2]:null,hi:m[3]?+m[3]:null,kg:fs.includes('weight_kg'),fs};}
+function setsRow(n,s,i,key){return (S.sets||[]).find(r=>r.cycle_id===cid()&&r.day_num===n&&r.session===s&&r.task_index===i&&r.task_label===key);}
+// Sets of the same exercise the last time it was done, light days left out.
+function lastSets(key,n){const c=cycleNum();const l=(S.sets||[]).filter(r=>r.task_label===key&&(r.cycle_num<c||(r.cycle_num===c&&r.day_num<n))&&!isLight(r.cycle_id,r.day_num)&&r.sets.some(x=>x.d)).sort((a,b)=>a.cycle_num-b.cycle_num||a.day_num-b.day_num);return l.length?l[l.length-1].sets.filter(x=>x.d):null;}
+function setsButton(n,s,x){const p=setPlan(x.t);if(!p)return '';const r=setsRow(n,s,x.i,metricKey(x.t));const d=r?r.sets.filter(q=>q.d).length:0,tot=r?r.sets.length:p.n;
+return '<button type="button" class="setsbtn'+(d&&d===tot?' full':'')+'" data-sets="'+x.i+'" data-sess="'+s+'" aria-label="Log sets, '+d+' of '+tot+' done">Sets '+d+'/'+tot+'</button>';}
+function bestOfSets(list,p){const done=list.filter(x=>x.d);if(!done.length)return {};if(!p.kg)return {reps:Math.max(...done.map(x=>x.r))||null};
+const top=done.reduce((a,b)=>(b.w||0)>(a.w||0)||((b.w||0)===(a.w||0)&&b.r>a.r)?b:a);const o={weight_kg:top.w||null};if(p.fs.includes('reps'))o.reps=top.r||null;return o;}
+const fmtKg=v=>String(Math.round((v||0)*100)/100);
+function setsText(list,kg){if(!kg)return list.map(x=>x.r).join(', ')+' reps';const same=list.every(x=>x.w===list[0].w);return same?fmtKg(list[0].w)+' kg: '+list.map(x=>x.r).join(', '):list.map(x=>fmtKg(x.w)+'\u00d7'+x.r).join(', ');}
+let SL=null; // the open set screen: {cy,n,s,i,t,key,p,list}
+function openSets(n,s,i,t){closeChartSheet();closeSets();const p=setPlan(t);if(!p)return;const key=metricKey(t);const row=setsRow(n,s,i,key);let list;
+if(row)list=row.sets.map(x=>({...x}));
+else{const last=lastSets(key,n);const hw=history(key,n,'weight_kg'),hr=history(key,n,'reps');const box=p.kg?metricVal(n,s,i,'weight_kg'):'';
+const w0=p.kg?(box!==''?box:hw?(hw.last!=null?hw.last:hw.best):0):null;const r0=p.lo||(hr?(hr.last!=null?hr.last:hr.best):5);
+list=Array.from({length:p.n},(_,k)=>{const q=last?last[Math.min(k,last.length-1)]:null;return {w:p.kg?(box!==''?box:q?(q.w||0):w0):null,r:q?q.r:r0,d:false};});}
+SL={cy:cid(),n,s,i,t,key,p,list};
+const el=document.createElement('div');el.id='setScreen';el.className='setscreen';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Log sets');document.body.appendChild(el);document.body.style.overflow='hidden';drawSets();el.querySelector('[data-a=close]').focus();renderRest();}
+function closeSets(){const el=$('setScreen');if(!el)return;flushSets();el.remove();SL=null;document.body.style.overflow='';renderToday();renderRest();}
+function drawSets(){const el=$('setScreen');if(!el||!SL)return;const {p,list,n,key}=SL;const a=document.activeElement;const foc=a&&el.contains(a)&&a.dataset.a?[a.dataset.a,a.dataset.k]:null;
+const next=list.findIndex(x=>!x.d);const last=lastSets(key,n);const f=p.kg?'weight_kg':'reps';const h=history(key,n,f);
+const info=[];if(last)info.push('Last time '+setsText(last,p.kg));else if(h&&h.last!=null)info.push('Last time '+fmtVal(f,h.last));if(h)info.push('Best '+fmtVal(f,h.best));
+const target=p.n+' sets'+(p.lo?' of '+p.lo+(p.hi?'-'+p.hi:''):'');
+const step=(k,fld,v,lbl)=>'<div class="stp"><button type="button" data-a="'+fld+'-" data-k="'+k+'" aria-label="Less '+lbl+', set '+(k+1)+'">\u2212</button><input type="text" inputmode="'+(fld==='w'?'decimal':'numeric')+'" autocomplete="off" data-a="'+fld+'" data-k="'+k+'" value="'+v+'" aria-label="'+lbl+', set '+(k+1)+'"><button type="button" data-a="'+fld+'+" data-k="'+k+'" aria-label="More '+lbl+', set '+(k+1)+'">+</button></div>';
+const rs=restLen();
+el.innerHTML='<div class="setbody"><div class="settop"><button type="button" class="setback" data-a="close" aria-label="Back to today">\u2039</button><div class="setseg" aria-hidden="true">'+list.map(x=>'<i class="'+(x.d?'on':'')+'"></i>').join('')+'</div><span>'+list.filter(x=>x.d).length+' of '+list.length+'</span></div>'
++'<h2>'+esc(ctName(SL.t).replace(/\s*@\s*rpe\s*\d+/i,'').replace(/\s*\b\d+\s*x\s*\d+(-\d+)?/i,'').replace(/\s*\b\d+\s*sets?\b(\s*of\s*\d+(-\d+)?(\s*reps?)?)?/i,'').trim())+'</h2><p class="settarget">Target '+target+(/@\s*rpe\s*(\d+)/i.test(SL.t)?', RPE '+SL.t.match(/@\s*rpe\s*(\d+)/i)[1]:'')+(/\/(leg|arm|side)\b/i.test(SL.t)?', each '+SL.t.match(/\/(leg|arm|side)\b/i)[1].toLowerCase():'')+'</p><p class="setlast">'+(info.length?esc(info.join(' \u00b7 ')):'First time: set your benchmark')+(isLight(cid(),n)?' \u00b7 Light day, not counted':'')+'</p>'
++'<div class="setgrid'+(p.kg?'':' bw')+'"><div class="sethd"><span></span>'+(p.kg?'<span>kg</span>':'')+'<span>reps</span><span>done</span></div>'
++list.map((x,k)=>'<div class="setrow'+(x.d?' done':'')+(k===next?' next':'')+'"><b>'+(k+1)+'</b>'+(p.kg?step(k,'w',fmtKg(x.w),'weight'):'')+step(k,'r',x.r,'reps')+'<button type="button" class="tick" data-a="tick" data-k="'+k+'" aria-pressed="'+x.d+'" aria-label="Set '+(k+1)+' done">'+(x.d?'\u2713':'')+'</button></div>').join('')
++'</div><div class="setbtns"><button type="button" data-a="del"'+(list.length<2?' disabled':'')+'>Remove set</button><button type="button" data-a="add"'+(list.length>9?' disabled':'')+'>Add set</button></div>'
++'<div class="setrest"><span>Rest between sets</span><div>'+RESTS.map(v=>'<button type="button" data-a="len" data-k="'+v+'" class="'+(v===rs?'on':'')+'" aria-pressed="'+(v===rs)+'">'+fmt(v)+'</button>').join('')+'</div></div></div><div class="restpanel" id="restPanel"></div>';
+el.onclick=e=>{const b=e.target.closest('button[data-a]');if(b)setsAct(b.dataset.a,+b.dataset.k);};
+el.querySelectorAll('input[data-a]').forEach(inp=>{inp.onfocus=()=>inp.select();inp.oninput=()=>{const fl=inp.dataset.a,raw=inp.value.trim().replace(',','.');const v=raw===''?0:Number(raw);if(!isFinite(v)||v<0||v>1000)return;SL.list[+inp.dataset.k][fl]=fl==='r'?Math.round(v):Math.round(v*100)/100;setsChanged();renderRest();};inp.onchange=()=>{const k=+inp.dataset.k,l=SL.list;if(inp.dataset.a==='w'&&!l[k].d){l.forEach((x,j)=>{if(j>k&&!x.d)x.w=l[k].w;});setsChanged();}drawSets();};});
+if(foc){const q=[...el.querySelectorAll('[data-a="'+foc[0]+'"]')].find(x=>x.dataset.k===foc[1]);if(q&&!q.disabled&&q.tagName!=='INPUT')q.focus({preventScroll:true});}
+renderRest();}
+function setsAct(a,k){if(a==='close')return closeSets();const l=SL.list;
+if(a==='len'){try{localStorage.setItem('catorce-rest',k);}catch(e){}_restLen=k;drawSets();return;}
+if(a==='less'||a==='more'){if(RT){const d=a==='less'?-15000:15000;RT.endAt=Math.max(Date.now()+1000,RT.endAt+d);RT.total=Math.max(RT.total,Math.ceil((RT.endAt-Date.now())/1000));RT.beep=null;renderRest();}return;}
+if(a==='skip'){stopRest();return;}
+if(a==='donenext'){k=l.findIndex(x=>!x.d);a='tick';if(k<0)return;}
+if(a==='w-')l[k].w=Math.max(0,Math.round(((l[k].w||0)-2.5)*100)/100);
+else if(a==='w+')l[k].w=Math.min(1000,Math.round(((l[k].w||0)+2.5)*100)/100);
+else if(a==='r-')l[k].r=Math.max(0,l[k].r-1);
+else if(a==='r+')l[k].r=Math.min(1000,l[k].r+1);
+else if(a==='add')l.push({...l[l.length-1],d:false});
+else if(a==='del')l.pop();
+else if(a==='tick'){l[k].d=!l[k].d;if(l[k].d){if(l.some(x=>!x.d))startRest();else{stopRest();beep(1047,.4);}}else stopRest();}
+else return;
+// A new weight on a set also goes to the sets after it that are not done yet.
+if((a==='w-'||a==='w+')&&!l[k].d)l.forEach((x,j)=>{if(j>k&&!x.d)x.w=l[k].w;});
+setsChanged();drawSets();}
+// Keeps memory, the exercise's box and its tick in step with the sets, then saves.
+function setsChanged(){const {n,s,i,key,p,list,t}=SL;S.sets=S.sets||[];let row=setsRow(n,s,i,key);const before=row?bestOfSets(row.sets,p):{};
+const wasAll=!!row&&row.sets.every(x=>x.d);
+if(!row){S.sets=S.sets.filter(r=>!(r.cycle_id===cid()&&r.day_num===n&&r.session===s&&r.task_index===i));row={cycle_id:cid(),cycle_num:cycleNum(),day_num:n,session:s,task_index:i,task_label:key};S.sets.push(row);}
+row.sets=list.map(x=>({...x}));const best=bestOfSets(list,p);
+['weight_kg','reps'].forEach(f=>{if(!p.fs.includes(f))return;const cv=metricVal(n,s,i,f);if(best[f]!=null){if(cv!==best[f])setMetric(n,s,i,f,String(best[f]),t);}else if(before[f]!=null&&cv===before[f])setMetric(n,s,i,f,'',t);});
+const all=list.every(x=>x.d);if(all&&!taskDone(n,s,i))setTask(n,s,i,true);else if(!all&&wasAll&&taskDone(n,s,i))setTask(n,s,i,false);
+queueSets(row);}
+// Saves are grouped and sent in order, so an older save can never overwrite a newer one.
+const _sq={};let _sc=Promise.resolve();
+function queueSets(row){const k=[row.cycle_id,row.day_num,row.session,row.task_index].join(':');if(_sq[k])clearTimeout(_sq[k].tm);_sq[k]={row,tm:setTimeout(()=>sendSets(k),600)};}
+function sendSets(k){const q=_sq[k];if(!q)return;clearTimeout(q.tm);delete _sq[k];const r=q.row;const body=JSON.stringify({cycle_id:r.cycle_id,day_num:r.day_num,session:r.session,task_index:r.task_index,task_label:r.task_label,sets:r.sets});
+_sc=_sc.then(()=>fetch('/api/sets',{method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:true})).then(x=>{if(!x.ok)throw 0;}).catch(()=>toast('Sets not saved'));}
+function flushSets(){Object.keys(_sq).forEach(sendSets);}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushSets();});
+// ---- Rest timer: starts when a set is ticked and keeps running when the set screen is closed.
+const RESTS=[60,90,120,180];let _restLen=null;
+function restLen(){if(_restLen==null){let v=90;try{v=+localStorage.getItem('catorce-rest')||90;}catch(e){}_restLen=RESTS.includes(v)?v:90;}return _restLen;}
+let RT=null;
+function startRest(){clearInterval(RT&&RT.timer);beep(880,.08);const s=restLen();RT={endAt:Date.now()+s*1000,total:s,beep:null,ex:SL?{n:SL.n,s:SL.s,i:SL.i,t:SL.t,cy:SL.cy}:null,timer:setInterval(tickRest,250)};wake(true);renderRest();}
+function stopRest(){if(!RT)return;clearInterval(RT.timer);RT=null;if(!ctActive())wake(false);renderRest();}
+function tickRest(){if(!RT)return;const left=(RT.endAt-Date.now())/1000;if(left<=0){stopRest();beep(988,.5);return;}const c=Math.ceil(left);if(c<=3&&RT.beep!==c){RT.beep=c;beep(660,.08);}renderRest();}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&RT)wake(true);});
+function renderRest(){const left=RT?Math.max(0,Math.ceil((RT.endAt-Date.now())/1000)):0;let pill=$('restPill');
+if(RT&&!SL){if(!pill){pill=document.createElement('div');pill.id='restPill';pill.className='restpill';pill.innerHTML='<button type="button" class="rpopen">Rest <b></b></button><button type="button" class="rpskip">Skip</button>';document.body.appendChild(pill);pill.querySelector('.rpopen').onclick=()=>{const x=RT&&RT.ex;if(x&&x.cy===cid()){cur=x.n;showTab('today');renderToday();openSets(x.n,x.s,x.i,x.t);}};pill.querySelector('.rpskip').onclick=stopRest;}
+pill.querySelector('b').textContent=fmt(left);}else if(pill)pill.remove();
+const el=$('restPanel');if(!el||!SL)return;const l=SL.list,k=l.findIndex(x=>!x.d);const say=x=>(SL.p.kg?fmtKg(x.w)+' kg \u00d7 ':'')+x.r+(SL.p.kg?'':' reps');
+const mode=k<0?'end':RT?'rest':'ready';
+if(el.dataset.m!==mode){el.dataset.m=mode;el.innerHTML=mode==='rest'?'<div class="rptop"><div class="rpring"><svg width="96" height="96" viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="43" fill="none" stroke="#333D34" stroke-width="7"/><circle class="arc" cx="48" cy="48" r="43" fill="none" stroke="#C6F432" stroke-width="7" stroke-linecap="round" stroke-dasharray="270.2"/></svg><b class="rptime"></b></div><div><h3>Rest</h3><p></p></div></div><div class="rpbtns"><button type="button" data-a="less">\u221215 s</button><button type="button" data-a="more">+15 s</button><button type="button" data-a="skip" class="go">Skip rest</button></div>'
+:'<div><h3></h3><p></p></div><button type="button" class="rpbig" data-a="'+(mode==='end'?'close':'donenext')+'">'+(mode==='end'?'Back to today':'Set done')+'</button>';}
+const set=(q,t)=>{const x=el.querySelector(q);if(x.textContent!==t)x.textContent=t;};
+if(mode==='rest'){set('.rptime',fmt(left));set('p','Next: set '+(k+1)+', '+say(l[k]));el.querySelector('.arc').style.strokeDashoffset=270.2*(1-Math.min(1,left/RT.total));}
+else if(mode==='ready'){set('h3','Set '+(k+1));set('p',say(l[k]));}
+else{const b=bestOfSets(l,SL.p);set('h3','All sets done');set('p',b.weight_kg?'Top set '+fmtKg(b.weight_kg)+' kg':b.reps?'Best set '+b.reps+' reps':'Saved');}}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSets();});
 // ---- Exercise charts: tap a personal record to see that exercise across all cycles (light days left out).
 // One point per session (best value that day); the best session is the green dot; Cn marks where each cycle starts.
 let _openChart=null;
@@ -673,6 +801,7 @@ function resetDay(){
 const am=visibleTasks(cur,'am').map(x=>x.i),pm=visibleTasks(cur,'pm').map(x=>x.i);
 am.forEach(i=>{if(taskDone(cur,'am',i)){upsertTP(cur,'am',i,false);api('/api/task',{cycle_id:cid(),day_num:cur,session:'am',task_index:i,done:false});}});
 pm.forEach(i=>{if(taskDone(cur,'pm',i)){upsertTP(cur,'pm',i,false);api('/api/task',{cycle_id:cid(),day_num:cur,session:'pm',task_index:i,done:false});}});
+(S.sets||[]).filter(r=>r.cycle_id===cid()&&r.day_num===cur&&r.sets.some(x=>x.d)).forEach(r=>{r.sets.forEach(x=>{x.d=false;});queueSets(r);});
 renderToday();toast('Day reset');
 }
 function saveWeight(){
