@@ -200,6 +200,7 @@ html,body{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,A
 <section id="today" class="screen active">
 <div class="startbar" id="startBar" hidden></div>
 <div class="wrap">
+<div id="overBar"></div>
 <div class="daynav">
 <div class="daylabel">
 <div class="d" id="dayNumLbl">Monday</div>
@@ -502,7 +503,7 @@ $('dayNumLbl').textContent=dayName(cur);
 $('dayTitleLbl').textContent=d.title||'';
 let pills=d.is_rest?'<span class="rest-pill">REST DAY</span>':'';
 if(hasModes(cur)&&dayMode(cur))pills+='<span class="rest-pill">'+(dayMode(cur)==='match'?'MATCH':'NO MATCH')+'</span>';
-if(cur===todayDay)pills+='<span class="today-pill">TODAY</span>';
+if(cur===todayDay&&!cycleOver())pills+='<span class="today-pill">TODAY</span>';
 $('restLbl').innerHTML=pills;
 const c=dayCompletion(cur);
 $('dayProg').style.width=c.pct+'%';
@@ -516,6 +517,7 @@ const w=S.weights.find(x=>x.day_num===cur);
 $('weightInput').value=w?w.weight_kg:'';
 renderChecklist();
 renderStart();
+renderOver();
 }
 function computeSummary(){
 let done=0,total=0,soFarDone=0,soFarTotal=0,best={n:0,pct:-1},worst={n:0,pct:101};
