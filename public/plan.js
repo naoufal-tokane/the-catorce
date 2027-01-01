@@ -116,7 +116,7 @@ function openEditor(n, id) {
   if (id && !s) { toast('Already changed for the next cycles'); return; }
   const tasks = s ? s.tasks.map(x => ({ ...x })) : [], r = tasks.findIndex(x => REPEAT.test(stripTag(x.t))), info = r >= 0 ? circuitInfo(tasks.map(x => ({ i: x.i, t: stripTag(x.t) }))) : null;
   // The "Repeat circuit" line becomes the circuit switch; "after" remembers how many exercises follow it.
-  const circuit = { on: r >= 0, n: info ? info.rounds : 3, rest: info ? info.rest : 60, i: r >= 0 ? tasks[r].i : null, after: r >= 0 ? tasks.length - 1 - r : 0 };
+  const circuit = { on: r >= 0, n: info ? info.rounds : 3, rest: info ? info.rest : 60, i: r >= 0 ? tasks[r].i : null, t: r >= 0 ? tasks[r].t : '', after: r >= 0 ? tasks.length - 1 - r : 0 };
   if (r >= 0) tasks.splice(r, 1);
   ED = { n: s ? n : null, id: s ? s.id : null, to: n, name: s ? s.name : '', time: s ? s.time : '18:30', ck: s ? s.ck : undefined, tasks, circuit, match: tasks.some(x => taskTag(x.t)), page: 'session', days: false, ask: false, dirty: false, err: '' };
   const el = document.createElement('div');
@@ -134,7 +134,6 @@ function closeEditor() {
 const edBtn = (a, cls, txt, k, attrs) => '<button type="button" data-e="' + a + '"' + (k != null ? ' data-k="' + k + '"' : '') + ' class="' + cls + '"' + (attrs || '') + '>' + txt + '</button>';
 const edStep = (txt, v, a, what) => '<div class="sline2"><span>' + txt + '</span>' + edBtn(a + '-', 'sround sm', '\u2212', null, ' aria-label="Less, ' + what + '"') + '<b>' + v + '</b>' + edBtn(a + '+', 'sround sm', '+', null, ' aria-label="More, ' + what + '"') + '</div>';
 const edSwitch = (txt, sub, on, a) => edBtn(a, 'eswitch' + (on ? ' on' : ''), '<span>' + txt + (sub ? '<small>' + sub + '</small>' : '') + '</span><i></i>', null, ' role="switch" aria-checked="' + on + '"');
-const CHEV = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 4.5L13 10l-5.5 5.5"/></svg>';
 function edDraw(top) {
   const el = $('editor'), old = el.querySelector('.escroll'), y = old && !top ? old.scrollTop : 0;
   el.innerHTML = '<div class="sin">' + (ED.page === 'session' ? edSession() : ED.page === 'pick' ? edPick() : edExercise()) + '</div>';
@@ -226,7 +225,7 @@ function edAct(a, k) {
   else if (a === 'copy') {
     const s = Object.values(S.plan).flatMap(d => d.sessions).find(q => q.name === k && q.tasks.length), to = ED.to;
     const list = s.tasks.map((q, i) => ({ i, t: q.t })), at = list.findIndex(q => REPEAT.test(stripTag(q.t)));
-    if (at >= 0) { const info = circuitInfo(list.map(q => ({ i: q.i, t: stripTag(q.t) }))); ED.circuit = { on: true, n: info.rounds, rest: info.rest, i: at, after: list.length - 1 - at }; list.splice(at, 1); }
+    if (at >= 0) { const info = circuitInfo(list.map(q => ({ i: q.i, t: stripTag(q.t) }))) || { rounds: 3, rest: 60 }; ED.circuit = { on: true, n: info.rounds, rest: info.rest, i: at, t: list[at].t, after: list.length - 1 - at }; list.splice(at, 1); }
     Object.assign(ED, { to, name: ED.name.trim() || s.name, time: s.time, ck: s.ck, tasks: list, match: list.some(q => taskTag(q.t)), dirty: true });
   }
   else if (a === 'circuit') { c.on = !c.on; ED.dirty = true; }
@@ -284,7 +283,7 @@ async function edSave(del) {
     if (from === to) (S.task_progress || []).forEach(r => { if (r.day_num === to && r.session === id) top = Math.max(top, r.task_index); });
     const tasks = ED.tasks.map(x => ({ i: x.i == null ? ++top : x.i, t: x.t })), c = ED.circuit;
     if (!tasks.length) tasks.push({ i: ++top, t: name });
-    if (c.on) { const at = Math.max(1, tasks.length - c.after); tasks.splice(at, 0, { i: c.i == null ? ++top : c.i, t: 'Repeat circuit x' + c.n + ', rest ' + c.rest + ' s' }); }
+    if (c.on) { const at = Math.max(1, tasks.length - c.after); tasks.splice(at, 0, { i: c.i == null ? ++top : c.i, t: c.t && !c.edited ? c.t : 'Repeat circuit x' + c.n + ', rest ' + c.rest + ' s' }); }
     next[to] = [...rest, { id, time: ED.time, name, ...(ED.ck ? { ck: ED.ck } : {}), tasks }].sort(byTime);
   }
   // Days that have passed keep, for this cycle, the plan they had.
