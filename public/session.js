@@ -58,7 +58,7 @@ function setRow(n, sess, x) {
 }
 // Set exercises of a day in order, without circuit stations (those have their own timer).
 function setTasks(n) {
-  return ['am', 'pm'].flatMap(s => {
+  return sessionsOf(n).flatMap(({ id: s }) => {
     const l = visibleTasks(n, s), c = circuitInfo(l), st = c ? c.stations.map(x => x.i) : [];
     return l.filter(x => !st.includes(x.i) && setPlan(x.t)).map(x => ({ n, s, i: x.i, t: x.t }));
   });

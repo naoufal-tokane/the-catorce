@@ -34,14 +34,16 @@ function dayState(n) {
   if (d.is_rest || !c.total) return 'rest';
   return n <= finishedDays ? 'missed' : 'todo';
 }
-function planTasks(n) {
-  return ['am', 'pm'].flatMap(s => visibleTasks(n, s).filter(x => !/^repeat\s+circuit/i.test(x.t)).map(x => ({ name: setPlan(x.t) ? setName(x.t) : ctName(x.t), done: taskDone(n, s, x.i) })));
+function planRow(n, s, future) {
+  const l = future ? [] : visibleTasks(n, s.id), done = l.filter(x => taskDone(n, s.id, x.i)).length, k = future ? s.tasks.length : l.length, ask = !future && s.tasks.some(x => taskTag(x.t)) && !dayMode(n);
+  const sub = ask ? 'Choose match or no match' : done && done === l.length ? 'Done' : done ? done + ' of ' + l.length + ' done' : k === 1 ? '1 thing to do' : k + ' things to do';
+  return '<button type="button" class="prow" data-sess="' + s.id + '" aria-label="Edit ' + esc(s.time + ' ' + s.name) + '"><b>' + s.time + '</b><span>' + esc(s.name) + '<small>' + sub + '</small></span><i>Edit</i></button>';
 }
 function renderPlan() {
   const el = $('planView');
   if (!el || !S.cycle) return;
   if (planDay == null) planDay = todayDay;
-  const n = planDay, d = dayData(n), c = dayCompletion(n), st = dayState(n), date = dayDate(n), tasks = planTasks(n), mode = dayMode(n);
+  const n = planDay, d = dayData(n), c = dayCompletion(n), st = dayState(n), date = dayDate(n), mode = dayMode(n), kept = (S.kept || []).some(x => x.day_num === n && JSON.stringify(x.sessions) !== JSON.stringify(S.plan[n].sessions)), empty = !kept && !d.sessions.length;
   let cells = '';
   for (let i = 1; i <= 7; i++) cells += '<span class="pwd" aria-hidden="true">' + WEEKDAYS[dayDate(i).getDay()].charAt(0) + '</span>';
   for (let i = 1; i <= 14; i++) {
@@ -49,18 +51,22 @@ function renderPlan() {
     const words = { done: 'all done', part: q.done + ' of ' + q.total + ' done', missed: 'missed', todo: 'to do', rest: 'rest', match: 'match not chosen' }[k];
     cells += '<button type="button" class="pcell ' + k + (i === todayDay && !cycleOver() ? ' now' : '') + '" data-day="' + i + '" aria-pressed="' + (i === n) + '" aria-label="' + esc(WEEKDAYS[t.getDay()] + ' ' + t.getDate() + ', ' + (dayData(i).title || '') + ', ' + words + (light ? ', light day' : '')) + '"><span class="pring" style="--p:' + q.pct + '"><b>' + t.getDate() + '</b></span>' + (light ? '<i></i>' : '') + '</button>';
   }
-  const state = st === 'match' ? 'Are you playing?' : st === 'done' ? 'All done' : st === 'part' ? c.done + ' of ' + c.total + ' done' : st === 'missed' ? 'Missed' : d.is_rest ? 'Rest day' : c.total ? c.total + ' things to do' : 'Nothing planned';
+  const state = st === 'match' ? 'Are you playing?' : st === 'done' ? 'All done' : st === 'part' ? c.done + ' of ' + c.total + ' done' : st === 'missed' ? 'Missed' : d.is_rest ? 'Rest day' : c.total ? c.total + (c.total === 1 ? ' thing to do' : ' things to do') : 'Nothing planned';
   el.innerHTML = '<div class="phead"><h2>Cycle ' + S.cycle.cycle_num + '</h2><span>' + (cycleOver() ? '14 days done' : 'Day ' + todayDay + ' of 14') + '</span></div>' + overHTML() + '<div class="pgrid">' + cells + '</div>'
     + '<p class="pdate">' + WEEKDAYS[date.getDay()] + ' ' + date.getDate() + ' ' + MONTHS[date.getMonth()] + (n === todayDay && !cycleOver() ? ', today' : '') + '</p><h3 class="ptitle">' + esc(d.title || WEEKDAYS[date.getDay()]) + '</h3><p class="pstate ' + st + '">' + state + (isLight(cid(), n) ? ', light day' : '') + '</p>'
     + (hasModes(n) ? '<div class="modebtns pmode"><button type="button" data-mode="match" class="' + (mode === 'match' ? 'on' : '') + '" aria-pressed="' + (mode === 'match') + '">Match</button><button type="button" data-mode="nomatch" class="' + (mode === 'nomatch' ? 'on' : '') + '" aria-pressed="' + (mode === 'nomatch') + '">No match</button></div>' : '')
-    + '<ul class="ptasks">' + tasks.slice(0, 6).map(t => '<li class="' + (t.done ? 'ok' : '') + '">' + esc(t.name) + (t.done ? '<span aria-label="done">\u2713</span>' : '') + '</li>').join('') + '</ul>' + (tasks.length > 6 ? '<p class="pmore">and ' + (tasks.length - 6) + ' more</p>' : '')
-    + '<div class="startbar' + (n === todayDay && !cycleOver() ? '' : ' calm') + '"><button type="button" data-open="1">' + (n === todayDay && !cycleOver() ? 'Open today' : n <= finishedDays ? 'See this day' : 'Open this day') + '</button></div>';
+    // A passed day that was edited: what this cycle did, then what it becomes.
+    + '<div class="psess' + (kept ? ' was' : '') + '">' + d.sessions.map(s => planRow(n, s)).join('') + '</div>' + (kept ? '<p class="pnext">From next cycle</p><div class="psess">' + (S.plan[n].sessions.map(s => planRow(n, s, true)).join('') || '<p class="snote">No sessions, a rest day</p>') + '</div>' : '')
+    + (empty ? '' : '<button type="button" class="padd" data-new="1">+ Add a session</button>')
+    + '<div class="startbar' + (empty || (n === todayDay && !cycleOver()) ? '' : ' calm') + '"><button type="button" data-' + (empty ? 'new' : 'open') + '="1">' + (empty ? 'Add a session' : n === todayDay && !cycleOver() ? 'Open today' : n <= finishedDays ? 'See this day' : 'Open this day') + '</button></div>';
   el.onclick = e => {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.day) { planDay = +b.dataset.day; renderPlan(); const g = el.querySelector('[data-day="' + planDay + '"]'); if (g) g.focus({ preventScroll: true }); }
     else if (b.dataset.over) finishCycle();
     else if (b.dataset.mode) { setMode(planDay, b.dataset.mode); renderPlan(); }
+    else if (b.dataset.new) openEditor(planDay);
+    else if (b.dataset.sess) { if (b.closest('.was')) { cur = planDay; showTab('today'); renderToday(); } else openEditor(planDay, b.dataset.sess); }
     else if (b.dataset.open) { cur = planDay; showTab('today'); renderToday(); window.scrollTo(0, 0); }
   };
 }

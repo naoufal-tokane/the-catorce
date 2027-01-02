@@ -190,6 +190,7 @@ html,body{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,A
 </style>
 <link rel="stylesheet" href="/session.css"/>
 <link rel="stylesheet" href="/overview.css"/>
+<link rel="stylesheet" href="/plan.css"/>
 </head>
 <body>
 <div id="authWrap" class="authwrap" style="display:none"><div class="authcard"><img class="authlogo" src="/logo.svg" alt="Catorce" width="64" height="64"><h2 id="authTitle">Welcome back</h2><p class="sub tagline">14 days. Then beat them.</p><p class="sub" id="authSub">Log in to Catorce</p><label>Email</label><input type="email" id="authEmail" autocomplete="email" placeholder="you@example.com"><label>Password</label><input type="password" id="authPassword" autocomplete="current-password" placeholder="At least 8 characters"><button class="primary" id="authSubmit">Log in</button><div class="err" id="authErr"></div><div class="toggle" id="authToggle">New here? <a id="authSwitch">Create an account</a></div></div></div><header class="header"><button class="logoutbtn" id="logoutBtn" style="display:none">Log out</button>
@@ -213,8 +214,7 @@ html,body{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,A
 <div class="dayprog"><i id="dayProg"></i></div>
 <p class="dayprogtxt" id="dayProgTxt"></p>
 <div id="modeBar"></div>
-<div id="amCard"></div>
-<div id="pmCard"></div>
+<div id="dayCards"></div>
 <div id="lightBar"></div>
 <div class="actions">
 <button class="btn-primary" id="markAll">Mark all done</button>
@@ -245,6 +245,7 @@ html,body{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,A
 <div class="toast" id="toast"></div>
 <script src="/session.js"></script>
 <script src="/overview.js"></script>
+<script src="/plan.js"></script>
 <script>
 const DOW=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 function dayName(n){
@@ -269,15 +270,15 @@ function parseTasks(t){if(Array.isArray(t))return t;try{return JSON.parse(t||'[]
 // The choice is saved per cycle and day in task_progress with session 'mode' (done=true means match).
 function taskTag(t){const s=String(t);if(/^\s*(if\s+)?no[\s-]*match\s*:/i.test(s))return 'nomatch';if(/^\s*(if\s+)?match\s*:/i.test(s))return 'match';return null;}
 function stripTag(t){return String(t).replace(/^\s*(if\s+)?(no[\s-]*)?match\s*:\s*/i,'');}
-function hasModes(n){const d=dayData(n);return parseTasks(d.am_tasks).concat(parseTasks(d.pm_tasks)).some(t=>taskTag(t));}
+function hasModes(n){return sessionsOf(n).some(s=>s.tasks.some(x=>taskTag(x.t)));}
 function dayMode(n){const r=S.task_progress.find(t=>t.day_num===n&&t.session==='mode'&&t.task_index===0);return r?(r.done?'match':'nomatch'):null;}
-function visibleTasks(n,sess){const d=dayData(n);const all=parseTasks(sess==='am'?d.am_tasks:d.pm_tasks);const m=dayMode(n);const out=[];all.forEach((t,i)=>{const g=taskTag(t);if(!g||g===m)out.push({t:stripTag(t),i});});return out;}
+function visibleTasks(n,sess){const s=sessionOf(n,sess),m=dayMode(n),out=[];if(s)s.tasks.forEach(x=>{const g=taskTag(x.t);if(!g||g===m)out.push({t:stripTag(x.t),i:x.i});});return out;}
 function setMode(n,m){upsertTP(n,'mode',0,m==='match');renderToday();api('/api/task',{cycle_id:cid(),day_num:n,session:'mode',task_index:0,done:m==='match'}).catch(()=>toast('Save failed'));}
 function renderModeBar(){const el=$('modeBar');if(!el)return;if(!hasModes(cur)){el.innerHTML='';return;}const m=dayMode(cur);el.innerHTML='<div class="modebar"><h3>Playing a match?</h3><div class="modebtns"><button id="modeMatch" class="'+(m==='match'?'on':'')+'">Match</button><button id="modeNoMatch" class="'+(m==='nomatch'?'on':'')+'">No match</button></div>'+(m?'':'<p class="modehint">Choose one to see today\u2019s tasks.</p>')+'</div>';$('modeMatch').onclick=()=>setMode(cur,'match');$('modeNoMatch').onclick=()=>setMode(cur,'nomatch');}
-function dayData(n){return S.days.find(d=>d.day_num===n)||{day_num:n,title:'',am_tasks:[],pm_tasks:[],is_rest:false,week:WEEK(n)};}
+function dayData(n){return S.days.find(d=>d.day_num===n)||{day_num:n,title:'',sessions:[],is_rest:false,week:WEEK(n)};}
 function taskDone(n,s,i){const r=S.task_progress.find(t=>t.day_num===n&&t.session===s&&t.task_index===i);return r?r.done:false;}
 function checkDone(n,i){const r=S.checklist.find(c=>c.day_num===n&&c.item_index===i);return r?r.done:false;}
-function dayCompletion(n){const am=visibleTasks(n,'am'),pm=visibleTasks(n,'pm');const total=am.length+pm.length;if(!total)return {done:0,total:0,pct:0};let done=0;am.forEach(x=>{if(taskDone(n,'am',x.i))done++;});pm.forEach(x=>{if(taskDone(n,'pm',x.i))done++;});return {done,total,pct:Math.round(done/total*100)};}
+function dayCompletion(n){const l=allTasks(n),total=l.length,done=l.filter(x=>taskDone(n,x.s,x.i)).length;if(!total)return {done:0,total:0,pct:0};return {done,total,pct:Math.round(done/total*100)};}
 // Days of this cycle that are already over (0-14). Today is not finished, so it is not counted.
 let finishedDays=0;
 function computeToday(){
@@ -326,7 +327,7 @@ function cycleNum(){return S.cycle?S.cycle.cycle_num:0;}
 // Saved in task_progress with session 'mode', task_index 1 (done=true means light).
 function isLight(cyc,n){if(cyc===cid()){const r=S.task_progress.find(t=>t.day_num===n&&t.session==='mode'&&t.task_index===1);return !!(r&&r.done);}return (S.light||[]).some(l=>l.cycle_id===cyc&&l.day_num===n);}
 function setLight(n,on){upsertTP(n,'mode',1,on);renderToday();api('/api/task',{cycle_id:cid(),day_num:n,session:'mode',task_index:1,done:on}).then(()=>toast(on?'Light day: not counted':'Day counts again')).catch(()=>toast('Save failed'));}
-function dayHasMetrics(n){return visibleTasks(n,'am').concat(visibleTasks(n,'pm')).some(x=>metricFields(x.t).length);}
+function dayHasMetrics(n){return allTasks(n).some(x=>metricFields(x.t).length);}
 function renderLightBar(){const el=$('lightBar');if(!el)return;if(!dayHasMetrics(cur)){el.innerHTML='';return;}const on=isLight(cid(),cur);el.innerHTML='<div class="lightbar'+(on?' on':'')+'"><div><b>Light day</b><span>'+(on?'Today\u2019s numbers don\u2019t count for Last, Best, flags or records':'Not at full strength? Turn on so today\u2019s numbers don\u2019t count')+'</span></div><button id="lightBtn" class="'+(on?'on':'')+'">'+(on?'On':'Off')+'</button></div>';$('lightBtn').onclick=()=>setLight(cur,!on);}
 function history(key,n,f){const cur=cycleNum();const rows=(S.records||[]).filter(r=>r.task_label===key&&r[f]!=null&&!(r.cycle_id===cid()&&r.day_num===n)&&!isLight(r.cycle_id,r.day_num));
 if(!rows.length)return null;const better=FIELDS[f].better;
@@ -392,7 +393,7 @@ ctAfter();}
 // ---- Circuit times: full session (first start to last exercise, rests and pauses included) and fastest round.
 // Saved in task_progress with session 'mode' (task_index 10/11 morning, 20/21 evening) so they get Last, Best,
 // records and charts like any exercise. The fastest of the day is kept; with a skipped exercise nothing is saved.
-function ctTimeRef(n,s,info,kind){const t=dayData(n).title||'Circuit';return {i:(s==='am'?10:20)+(kind==='total'?0:1),label:t+(kind==='total'?' \u00b7 full session x'+info.rounds:' \u00b7 best round')};}
+function ctTimeRef(n,s,info,kind){const so=sessionOf(n,s)||{},t=so.ck||so.name||'Circuit';return {i:sessNum(s)*10+(kind==='total'?0:1),label:t+(kind==='total'?' \u00b7 full session x'+info.rounds:' \u00b7 best round')};}
 function isCircuitKey(k){return / \u00b7 (full session x\d+|best round)$/.test(k);}
 function ctSaveBest(kind,sec){const ref=ctTimeRef(CT.n,CT.s,CT.info,kind);const v=Math.round(sec);if(!(v>0))return;const prev=metricVal(CT.n,'mode',ref.i,'time_s');if(prev===''||v<prev)setMetric(CT.n,'mode',ref.i,'time_s',String(v),ref.label);}
 function ctCloseRound(){if(CT.roundT!=null&&!CT.roundSkipped){CT.best=CT.best==null?CT.roundT:Math.min(CT.best,CT.roundT);ctSaveBest('round',CT.roundT);}CT.roundT=null;}
@@ -451,10 +452,9 @@ q('[data-ct=redo]').disabled=!['work','paused','rest'].includes(p);q('[data-ct=s
 document.querySelectorAll('#'+CT.s+'Card .task.station').forEach(r=>r.classList.toggle('now',['ready','count','work'].includes(p)&&ctActive()&&+r.dataset.i===st.i));}
 
 function renderCard(n,sess,tasks){
-const cls=sess==='am'?'am':'pm';
-const title=sess==='am'?'Morning':'Evening';
+const so=sessionOf(n,sess);
 let done=0;tasks.forEach(x=>{if(taskDone(n,sess,x.i))done++;});
-let h='<div class="card '+cls+'"><div class="cardhead"><span class="dot"></span><h3>'+title+'</h3><span class="count">'+done+'/'+tasks.length+'</span></div>';
+let h='<div class="card" id="'+sess+'Card"><div class="cardhead"><h3><b>'+so.time+'</b>'+esc(so.name)+'</h3><span class="count">'+done+'/'+tasks.length+'</span><button type="button" class="cedit" data-edit="'+sess+'" aria-label="Edit '+esc(so.name)+'">Edit</button></div>';
 const info=circuitInfo(tasks);
 if(!info){tasks.forEach(x=>{h+=taskRow(n,sess,x);});h+='</div>';return h;}
 if(!CT||CT.key!==ctKey(n,sess)){if(ctActive()){/* keep the circuit in progress of another day alive */}else CT=ctFresh(n,sess,info);}
@@ -471,16 +471,18 @@ function upsertCK(n,i,dn){const r=S.checklist.find(c=>c.day_num===n&&c.item_inde
 function setTask(n,s,i,dn){upsertTP(n,s,i,dn);renderToday();api('/api/task',{cycle_id:cid(),day_num:n,session:s,task_index:i,done:dn}).catch(()=>toast('Save failed'));}
 function setCheck(n,i,dn){upsertCK(n,i,dn);renderChecklist();api('/api/checklist',{cycle_id:cid(),day_num:n,item_index:i,done:dn}).catch(()=>toast('Save failed'));}
 function bindTasks(){
-document.querySelectorAll('#amCard .task,#pmCard .task').forEach(el=>{
+document.querySelectorAll('#dayCards [data-edit]').forEach(b=>{b.onclick=()=>openEditor(cur,b.dataset.edit);});
+document.querySelectorAll('#dayCards [data-new]').forEach(b=>{b.onclick=()=>openEditor(cur);});
+document.querySelectorAll('#dayCards .task').forEach(el=>{
 el.onclick=(e)=>{if(e.target.closest('.metric'))return;const s=el.dataset.sess;const i=+el.dataset.i;
-if(el.classList.contains('srow')){const d=dayData(cur);openSets(cur,s,i,stripTag(parseTasks(s==='am'?d.am_tasks:d.pm_tasks)[i]||''));return;}
+if(el.classList.contains('srow')){openSets(cur,s,i,taskText(cur,s,i));return;}
 // tapping the name of an exercise with logged history opens its chart; the checkbox always ticks it
-if(!e.target.closest('.box')){const d=dayData(cur);const tx=stripTag(parseTasks(s==='am'?d.am_tasks:d.pm_tasks)[i]||'');const c=chartFieldFor(tx);if(c){openExerciseChart(c.key,c.f,tx);return;}}
+if(!e.target.closest('.box')){const tx=taskText(cur,s,i);const c=chartFieldFor(tx);if(c){openExerciseChart(c.key,c.f,tx);return;}}
 setTask(cur,s,i,!taskDone(cur,s,i));};
 });
-document.querySelectorAll('#amCard [data-metric],#pmCard [data-metric]').forEach(inp=>{
+document.querySelectorAll('#dayCards [data-metric]').forEach(inp=>{
 inp.onclick=e=>e.stopPropagation();
-inp.oninput=()=>{const ss=inp.dataset.sess,ii=+inp.dataset.i;const d=dayData(cur);const t=parseTasks(ss==='am'?d.am_tasks:d.pm_tasks)[ii];setMetric(cur,ss,ii,inp.dataset.metric,inp.value.trim(),stripTag(t||''));const row=inp.closest('.task');const lb=row&&row.querySelector('.label');if(lb){const old=lb.querySelector('.rec');const tmp=document.createElement('div');tmp.innerHTML=recHTML(cur,ss,{t:stripTag(t||''),i:ii});const nw=tmp.firstChild;if(old&&nw)old.replaceWith(nw);else if(nw)lb.appendChild(nw);}};
+inp.oninput=()=>{const ss=inp.dataset.sess,ii=+inp.dataset.i;const t=taskText(cur,ss,ii);setMetric(cur,ss,ii,inp.dataset.metric,inp.value.trim(),stripTag(t||''));const row=inp.closest('.task');const lb=row&&row.querySelector('.label');if(lb){const old=lb.querySelector('.rec');const tmp=document.createElement('div');tmp.innerHTML=recHTML(cur,ss,{t:stripTag(t||''),i:ii});const nw=tmp.firstChild;if(old&&nw)old.replaceWith(nw);else if(nw)lb.appendChild(nw);}};
 });
 document.querySelectorAll('.circuit [data-ct]').forEach(b=>{b.onclick=e=>{e.stopPropagation();const a=b.dataset.ct;const s=b.closest('.circuit').id.slice(3);if(!CT||CT.key!==ctKey(cur,s)){if(CT&&CT.running){toast('Another circuit is running');return;}CT=ctFresh(cur,s,circuitInfo(visibleTasks(cur,s)));}if(a==='main')ctMain();else if(a==='redo')ctRedo();else if(a==='skip')ctSkip();else ctReset();};});
 if(CT&&CT.n===cur)ctPaint();
@@ -498,7 +500,6 @@ el.onclick=()=>{const i=+el.dataset.chk;setCheck(cur,i,!checkDone(cur,i));};
 }
 function renderToday(){
 const d=dayData(cur);
-const am=visibleTasks(cur,'am'),pm=visibleTasks(cur,'pm');
 $('dayNumLbl').textContent=dayName(cur);
 $('dayTitleLbl').textContent=d.title||'';
 let pills=d.is_rest?'<span class="rest-pill">REST DAY</span>':'';
@@ -510,8 +511,7 @@ $('dayProg').style.width=c.pct+'%';
 $('dayProgTxt').textContent=c.total?c.done+' of '+c.total+' done':'';
 renderModeBar();
 renderLightBar();
-$('amCard').innerHTML=am.length?renderCard(cur,'am',am):'';
-$('pmCard').innerHTML=pm.length?renderCard(cur,'pm',pm):'';
+$('dayCards').innerHTML=dayCardsHTML(cur);
 bindTasks();
 const w=S.weights.find(x=>x.day_num===cur);
 $('weightInput').value=w?w.weight_kg:'';
@@ -585,15 +585,11 @@ if(t==='summary'){sumPage='main';renderSummary();}
 window.scrollTo(0,0);
 }
 function markAll(){
-const am=visibleTasks(cur,'am').map(x=>x.i),pm=visibleTasks(cur,'pm').map(x=>x.i);
-am.forEach(i=>{if(!taskDone(cur,'am',i)){upsertTP(cur,'am',i,true);api('/api/task',{cycle_id:cid(),day_num:cur,session:'am',task_index:i,done:true});}});
-pm.forEach(i=>{if(!taskDone(cur,'pm',i)){upsertTP(cur,'pm',i,true);api('/api/task',{cycle_id:cid(),day_num:cur,session:'pm',task_index:i,done:true});}});
+allTasks(cur).forEach(({s,i})=>{if(!taskDone(cur,s,i)){upsertTP(cur,s,i,true);api('/api/task',{cycle_id:cid(),day_num:cur,session:s,task_index:i,done:true});}});
 renderToday();toast('All tasks marked done');
 }
 function resetDay(){
-const am=visibleTasks(cur,'am').map(x=>x.i),pm=visibleTasks(cur,'pm').map(x=>x.i);
-am.forEach(i=>{if(taskDone(cur,'am',i)){upsertTP(cur,'am',i,false);api('/api/task',{cycle_id:cid(),day_num:cur,session:'am',task_index:i,done:false});}});
-pm.forEach(i=>{if(taskDone(cur,'pm',i)){upsertTP(cur,'pm',i,false);api('/api/task',{cycle_id:cid(),day_num:cur,session:'pm',task_index:i,done:false});}});
+allTasks(cur).forEach(({s,i})=>{if(taskDone(cur,s,i)){upsertTP(cur,s,i,false);api('/api/task',{cycle_id:cid(),day_num:cur,session:s,task_index:i,done:false});}});
 (S.sets||[]).filter(r=>r.cycle_id===cid()&&r.day_num===cur&&r.sets.some(x=>x.d)).forEach(r=>{r.sets.forEach(x=>{x.d=false;});queueSets(r);});
 renderToday();toast('Day reset');
 }
@@ -629,14 +625,14 @@ api('/api/weight',{cycle_id:cid(),day_num:cur,weight_kg:v}).then(()=>toast('Weig
   var authMode='login';function showAuth(){$('authWrap').style.display='flex';$('logoutBtn').style.display='none';}function hideAuth(){$('authWrap').style.display='none';$('logoutBtn').style.display='block';}function setAuthMode(m){authMode=m;$('authTitle').textContent=m==='login'?'Welcome back':'Create your account';$('authSub').textContent=m==='login'?'Log in to Catorce':'Start with Catorce';$('authSubmit').textContent=m==='login'?'Log in':'Create account';$('authPassword').setAttribute('autocomplete',m==='login'?'current-password':'new-password');$('authToggle').innerHTML=m==='login'?'New here? <a id="authSwitch">Create an account</a>':'Have an account? <a id="authSwitch">Log in</a>';$('authSwitch').onclick=()=>{setAuthMode(authMode==='login'?'signup':'login');$('authErr').textContent='';};}async function submitAuth(){const email=$('authEmail').value.trim();const password=$('authPassword').value;$('authErr').textContent='';if(!email||!password){$('authErr').textContent='Please enter email and password';return;}$('authSubmit').disabled=true;try{const r=await fetch('/api/auth/'+(authMode==='login'?'login':'signup'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})});const d=await r.json();if(!r.ok){$('authErr').textContent=d.error||'Something went wrong';}else{$('authPassword').value='';hideAuth();await init();showTab('today');}}catch(e){$('authErr').textContent='Network error';}$('authSubmit').disabled=false;}async function logout(){try{await fetch('/api/auth/logout',{method:'POST'});}catch(e){}location.reload();}async function init(){
     try{
       const r=await fetch('/api/state');if(r.status===401){showAuth();return false;}const data=await r.json();
-      if(data&&data.days){S=data;hideAuth();}
-    }catch(e){toast('Could not load data');}
+      if(!r.ok||!data.days)throw 0;
+      S=data;S.loaded=true;setupPlan();hideAuth();
+    }catch(e){if(S.loaded)toast('Could not load data');else S.failed=true;}
     computeToday();
     cur=todayDay;
     if(S.cycle){$('subHdr').textContent=(S.user&&S.user.email?S.user.email:'')+' · Cycle '+S.cycle.cycle_num+' · starts '+String(S.cycle.start_date).slice(0,10);}
     renderToday();
   }
-  init();
   (function(){
     function userLabel(){var u=S&&S.user?S.user:null;if(!u)return '';var fn=(u.first_name||'').trim();var ln=(u.last_name||'').trim();var full=(fn+' '+ln).trim();return full||u.email||'';}
     function ensureNameFields(){var sub=document.getElementById('authSub');if(!sub)return;if(document.getElementById('nameFields'))return;var wrap=document.createElement('div');wrap.id='nameFields';wrap.style.display='none';wrap.innerHTML='<div style="display:flex;gap:10px"><div style="flex:1"><label>First name</label><input type="text" id="authFirst" autocomplete="given-name" placeholder="First name"></div><div style="flex:1"><label>Family name</label><input type="text" id="authLast" autocomplete="family-name" placeholder="Family name"></div></div>';sub.parentNode.insertBefore(wrap,sub.nextSibling);}
@@ -647,12 +643,12 @@ api('/api/weight',{cycle_id:cid(),day_num:cur,weight_kg:v}).then(()=>toast('Weig
     document.getElementById('authSubmit').onclick=function(){submitAuth();};
     document.getElementById('authPassword').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();submitAuth();}});
     toggleNameFields();
-    function ensureWelcome(){if(document.getElementById('welcomeScreen'))return;var main=document.querySelector('main');if(!main)return;var sec=document.createElement('section');sec.id='welcomeScreen';sec.className='screen';sec.innerHTML='<div class="welcomewrap"><div class="welcomecard"><div class="emoji">\u26BD</div><h2 id="welcomeTitle">Welcome!</h2><p>Your account is ready. Your coach is preparing your personalized program.</p><p>You\u2019ll see your training plan here as soon as it\u2019s been set up. Check back soon!</p></div></div>';main.appendChild(sec);}
+    function ensureWelcome(){if(document.getElementById('welcomeScreen'))return;var main=document.querySelector('main');if(!main)return;var sec=document.createElement('section');sec.id='welcomeScreen';sec.className='screen';main.appendChild(sec);}
     ensureWelcome();
-    var _origShowTab=showTab;showTab=function(t){var hasProg=S&&S.days&&S.days.length>0;var nav=document.querySelector('.nav');var ws=document.getElementById('welcomeScreen');if(!hasProg){['today','plan','summary'].forEach(function(x){var el=document.getElementById(x);if(el)el.classList.remove('active');});if(ws)ws.classList.add('active');if(nav)nav.style.display='none';return;}if(ws)ws.classList.remove('active');if(nav)nav.style.display='';_origShowTab(t);};
-    function refreshIdentity(){var lbl=userLabel();var h1=document.querySelector('.header h1');if(h1&&lbl)h1.textContent=lbl;var sub=document.getElementById('subHdr');if(sub){if(S&&S.cycle){sub.textContent='Cycle '+S.cycle.cycle_num+' \u00B7 starts '+String(S.cycle.start_date).slice(0,10);}}var wt=document.getElementById('welcomeTitle');if(wt&&lbl)wt.textContent='Welcome, '+((S.user&&S.user.first_name)?S.user.first_name:lbl)+'!';}
+    var _origShowTab=showTab;showTab=function(t){if(gate())return;_origShowTab(t);};
+    function refreshIdentity(){var lbl=userLabel();var h1=document.querySelector('.header h1');if(h1&&lbl)h1.textContent=lbl;var sub=document.getElementById('subHdr');if(sub){if(S&&S.cycle){sub.textContent='Cycle '+S.cycle.cycle_num+' \u00B7 starts '+String(S.cycle.start_date).slice(0,10);}}}
     var _origInit=init;init=function(){return _origInit().then(function(res){refreshIdentity();showTab('today');return res;});};
-    init();
+    gate();init();
   })();
   
 

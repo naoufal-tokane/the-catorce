@@ -1,5 +1,6 @@
 import { sql, json, fail, intIn, readBody } from './_db.js';
 import { getUser } from './_auth.js';
+import { SESSION_ID } from './_plan.js';
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 // Parse a metric value: null/'' clears it, otherwise it must be a finite number >= 0.
 function num(v, int) {
@@ -15,7 +16,7 @@ export default async function handler(req, res) {
   try {
     const body = await readBody(req);
     const { cycle_id, day_num, session, task_index, done } = body;
-    if (cycle_id == null || !intIn(day_num, 1, 14) || !['am','pm','mode'].includes(session) || !intIn(task_index, 0, 199))
+    if (cycle_id == null || !intIn(day_num, 1, 14) || !(session === 'mode' || SESSION_ID.test(session)) || !intIn(task_index, 0, 199))
       return json(res, 400, { error: 'Invalid payload' });
     const own = await sql`SELECT id FROM cycles WHERE id = ${cycle_id} AND user_id = ${auth.id}`;
     if (!own[0]) return json(res, 403, { error: 'Forbidden' });
