@@ -1,4 +1,4 @@
-// Plan (the 14 days as a calendar) and Summary (progress, cycles, records).
+// Plan (the two weeks as a list) and Progress (changes, cycles, records).
 // Loaded before the main script in index.html and uses its helpers (S, cur, dayData, computeProgress...).
 
 const upFirst = s => s.charAt(0).toUpperCase() + s.slice(1);
@@ -24,7 +24,6 @@ function renderOver() {
 }
 
 // ---- Plan
-let planDay = null;
 // What a day looks like at a glance: done, part, missed, todo, rest or match (match not chosen yet).
 function dayState(n) {
   const c = dayCompletion(n), d = dayData(n);
@@ -34,40 +33,24 @@ function dayState(n) {
   if (d.is_rest || !c.total) return 'rest';
   return n <= finishedDays ? 'missed' : 'todo';
 }
-function planRow(n, s, future) {
-  const l = future ? [] : visibleTasks(n, s.id), done = l.filter(x => taskDone(n, s.id, x.i)).length, k = future ? s.tasks.length : l.length, ask = !future && s.tasks.some(x => taskTag(x.t)) && !dayMode(n);
-  const sub = ask ? 'Choose match or no match' : done && done === l.length ? 'Done' : done ? done + ' of ' + l.length + ' done' : k === 1 ? '1 thing to do' : k + ' things to do';
-  return '<button type="button" class="prow" data-sess="' + s.id + '" aria-label="Edit ' + esc(s.time + ' ' + s.name) + '"><b>' + s.time + '</b><span>' + esc(s.name) + '<small>' + sub + '</small></span><i>Edit</i></button>';
-}
+// One week as a list: the day, its sessions with their times, and how it went. A tap opens the day.
+let planWeek = null;
 function renderPlan() {
   const el = $('planView');
   if (!el || !S.cycle) return;
-  if (planDay == null) planDay = todayDay;
-  const n = planDay, d = dayData(n), c = dayCompletion(n), st = dayState(n), date = dayDate(n), mode = dayMode(n), kept = (S.kept || []).some(x => x.day_num === n && JSON.stringify(x.sessions) !== JSON.stringify(S.plan[n].sessions)), empty = !kept && !d.sessions.length;
-  let cells = '';
-  for (let i = 1; i <= 7; i++) cells += '<span class="pwd" aria-hidden="true">' + WEEKDAYS[dayDate(i).getDay()].charAt(0) + '</span>';
-  for (let i = 1; i <= 14; i++) {
-    const k = dayState(i), q = dayCompletion(i), t = dayDate(i), light = isLight(cid(), i);
-    const words = { done: 'all done', part: q.done + ' of ' + q.total + ' done', missed: 'missed', todo: 'to do', rest: 'rest', match: 'match not chosen' }[k];
-    cells += '<button type="button" class="pcell ' + k + (i === todayDay && !cycleOver() ? ' now' : '') + '" data-day="' + i + '" aria-pressed="' + (i === n) + '" aria-label="' + esc(WEEKDAYS[t.getDay()] + ' ' + t.getDate() + ', ' + (dayData(i).title || '') + ', ' + words + (light ? ', light day' : '')) + '"><span class="pring" style="--p:' + q.pct + '"><b>' + t.getDate() + '</b></span>' + (light ? '<i></i>' : '') + '</button>';
-  }
-  const state = st === 'match' ? 'Are you playing?' : st === 'done' ? 'All done' : st === 'part' ? c.done + ' of ' + c.total + ' done' : st === 'missed' ? 'Missed' : d.is_rest ? 'Rest day' : c.total ? c.total + (c.total === 1 ? ' thing to do' : ' things to do') : 'Nothing planned';
-  el.innerHTML = '<div class="phead"><h2>Cycle ' + S.cycle.cycle_num + '</h2><span>' + (cycleOver() ? '14 days done' : 'Day ' + todayDay + ' of 14') + '</span></div>' + overHTML() + '<div class="pgrid">' + cells + '</div>'
-    + '<p class="pdate">' + WEEKDAYS[date.getDay()] + ' ' + date.getDate() + ' ' + MONTHS[date.getMonth()] + (n === todayDay && !cycleOver() ? ', today' : '') + '</p><h3 class="ptitle">' + esc(d.title || WEEKDAYS[date.getDay()]) + '</h3><p class="pstate ' + st + '">' + state + (isLight(cid(), n) ? ', light day' : '') + '</p>'
-    + (hasModes(n) ? '<div class="modebtns pmode"><button type="button" data-mode="match" class="' + (mode === 'match' ? 'on' : '') + '" aria-pressed="' + (mode === 'match') + '">Match</button><button type="button" data-mode="nomatch" class="' + (mode === 'nomatch' ? 'on' : '') + '" aria-pressed="' + (mode === 'nomatch') + '">No match</button></div>' : '')
-    // A passed day that was edited: what this cycle did, then what it becomes.
-    + '<div class="psess' + (kept ? ' was' : '') + '">' + d.sessions.map(s => planRow(n, s)).join('') + '</div>' + (kept ? '<p class="pnext">From next cycle</p><div class="psess">' + (S.plan[n].sessions.map(s => planRow(n, s, true)).join('') || '<p class="snote">No sessions, a rest day</p>') + '</div>' : '')
-    + (empty ? '' : '<button type="button" class="padd" data-new="1">+ Add a session</button>')
-    + '<div class="startbar' + (empty || (n === todayDay && !cycleOver()) ? '' : ' calm') + '"><button type="button" data-' + (empty ? 'new' : 'open') + '="1">' + (empty ? 'Add a session' : n === todayDay && !cycleOver() ? 'Open today' : n <= finishedDays ? 'See this day' : 'Open this day') + '</button></div>';
+  const w = planWeek || (todayDay > 7 ? 2 : 1);
+  const rows = weekOf(w === 2 ? 8 : 1).map(n => {
+    const st = dayState(n), c = dayCompletion(n), t = dayDate(n), l = sessionsOf(n), light = isLight(cid(), n);
+    const word = light ? 'Light day' : st === 'done' ? 'Done' : st === 'part' ? c.done + ' of ' + c.total : st === 'missed' ? 'Missed' : isToday(n) ? 'Today' : '';
+    return '<button type="button" class="wrow' + (isToday(n) ? ' now' : '') + '" data-day="' + n + '"><span class="wday">' + WEEKDAYS[t.getDay()].slice(0, 3) + '<b>' + t.getDate() + '</b></span><span class="wsess">' + (l.map(s => '<span>' + esc(s.name) + ' <small>' + s.time + '</small></span>').join('') || '<span>Rest</span>') + '</span><em class="' + (light ? 'light' : st) + '">' + word + '</em></button>';
+  }).join('');
+  el.innerHTML = '<div class="topline"><h1 class="ttl">Plan</h1><div class="wtabs">' + [1, 2].map(x => '<button type="button" data-week="' + x + '" aria-pressed="' + (x === w) + '">Week ' + x + '</button>').join('') + '</div></div><p class="tsub">Cycle ' + S.cycle.cycle_num + (cycleOver() ? ', 14 days done' : ', day ' + todayDay + ' of 14') + '</p>' + overHTML() + '<div class="wlist">' + rows + '</div>';
   el.onclick = e => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.day) { planDay = +b.dataset.day; renderPlan(); const g = el.querySelector('[data-day="' + planDay + '"]'); if (g) g.focus({ preventScroll: true }); }
+    if (b.dataset.week) { planWeek = +b.dataset.week; renderPlan(); const g = el.querySelector('[data-week="' + planWeek + '"]'); if (g) g.focus({ preventScroll: true }); }
     else if (b.dataset.over) finishCycle();
-    else if (b.dataset.mode) { setMode(planDay, b.dataset.mode); renderPlan(); }
-    else if (b.dataset.new) openEditor(planDay);
-    else if (b.dataset.sess) { if (b.closest('.was')) { cur = planDay; showTab('today'); renderToday(); } else openEditor(planDay, b.dataset.sess); }
-    else if (b.dataset.open) { cur = planDay; showTab('today'); renderToday(); window.scrollTo(0, 0); }
+    else if (b.dataset.day) { showTab('today'); goDay(+b.dataset.day); }
   };
 }
 
@@ -114,13 +97,13 @@ function renderSummary() {
   const prev = (S.history || []).slice().sort((a, b) => b.cycle_num - a.cycle_num).map(c => c.summary && c.summary.wEnd).find(w => w != null);
   const w = s.wEnd != null ? s.wEnd : prev != null ? +prev : null, from = s.wEnd == null ? null : prev != null ? +prev : s.wStart, dw = from == null ? null : Math.round((w - from) * 10) / 10;
   const wText = s.wEnd == null ? 'Last cycle. Log it on Today' : dw == null ? '' : dw === 0 ? 'Same as ' + (prev != null ? 'last cycle' : 'the start') : Math.abs(dw) + ' kg ' + (dw < 0 ? 'less' : 'more') + ' than ' + (prev != null ? 'last cycle' : 'at the start');
-  el.innerHTML = '<p class="pdate">Cycle ' + S.cycle.cycle_num + (cycleOver() ? ', 14 days done' : ', day ' + todayDay + ' of 14') + '</p><h2 class="shead">' + head + '</h2>'
-    + (all ? '<div class="sseg">' + seg(p.up, 'up', 'up') + seg(p.same, 'same', 'same') + seg(p.down, 'down', 'down') + '</div><p class="snote">Each result compared with the time before</p>'
+  el.innerHTML = '<h1 class="ttl">' + head + '</h1><p class="tsub">Cycle ' + S.cycle.cycle_num + ', compared with the time before</p>'
+    + (all ? '<div class="sseg">' + seg(p.up, 'up', 'up') + seg(p.same, 'same', 'same') + seg(p.down, 'down', 'down') + '</div>'
       + '<div class="stabsrow"><button type="button" data-tab="down" aria-pressed="' + (tab === 'down') + '">Went down</button><button type="button" data-tab="best" aria-pressed="' + (tab === 'best') + '">New bests</button></div><div class="slist">' + rows + '</div>'
       : '<p class="snote">Log an exercise a second time and you\u2019ll see here if you improved.</p>')
-    + (bars.length ? '<h3 class="sh3">How much you completed</h3><div class="sbars">' + bars.map(b => '<div class="' + (b.now ? 'now' : '') + '"><b>' + b.p + '%</b><i style="height:' + Math.max(4, Math.round(b.p * 1.05)) + 'px"></i><span>' + b.n + '</span></div>').join('') + '</div><p class="snote">Per cycle</p>' : '')
+    + (bars.length ? '<h3 class="sh3">How much you completed</h3><div class="sbars">' + bars.map(b => '<div class="' + (b.now ? 'now' : '') + '"><b>' + b.p + '%</b><i style="height:' + Math.max(4, Math.round(b.p * .7)) + 'px"></i><span>' + b.n + '</span></div>').join('') + '</div><p class="snote">Per cycle</p>' : '')
     + '<div class="sweight"><div><h3 class="sh3">Body weight</h3><p class="snote">' + (w == null ? 'Log it at the bottom of Today' : wText) + '</p></div><b>' + (w == null ? '\u2014' : Math.round(w * 10) / 10 + ' kg') + '</b></div>' + (S.weights.length > 1 ? '<div id="weightChart"></div>' : '')
-    + '<button type="button" class="slink" data-page="records"><span>All my records</span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 4.5L13 10l-5.5 5.5"/></svg></button>';
+    + '<button type="button" class="slink" data-page="records"><span>All my records</span>' + CHEVRON + '</button>';
   const over = finishedDays >= 13;
   fin.textContent = over ? 'Finish cycle ' + S.cycle.cycle_num + ' and start the next' : 'Finish this cycle early';
   fin.className = over ? 'sfinish ready' : 'sfinish';
@@ -136,7 +119,7 @@ function renderSummary() {
 function renderRecordsPage(el) {
   const list = recordList(), groups = ['Strength', 'Speed', 'Running', 'Circuits'].filter(g => list.some(r => r.group === g));
   if (!groups.includes(recGroup)) recGroup = groups[0];
-  el.innerHTML = '<button type="button" class="sback" data-back="1" aria-label="Back to Summary"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 6l-7 7 7 7"/></svg></button><h2 class="ptitle">Records</h2>'
+  el.innerHTML = '<div class="topline"><button type="button" class="iback" data-back="1" aria-label="Back to Progress">' + BACK + '</button></div><h1 class="ttl">Records</h1>'
     + (list.length ? '<input class="sfind" type="search" aria-label="Find an exercise" placeholder="Find an exercise" value="' + esc(recFind) + '"><div class="stabsrow" id="recTabs"></div><div id="recRows"></div>' : '<p class="snote">Log weights, reps, km or times on your exercises to see your records here.</p>');
   const paint = () => {
     const q = recFind.trim().toLowerCase(), shown = list.filter(r => q ? r.name.toLowerCase().includes(q) : r.group === recGroup);
