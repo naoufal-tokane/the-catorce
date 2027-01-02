@@ -193,8 +193,7 @@ html,body{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,A
 <link rel="stylesheet" href="/plan.css"/>
 </head>
 <body>
-<div id="authWrap" class="authwrap" style="display:none"><div class="authcard"><img class="authlogo" src="/logo.svg" alt="Catorce" width="64" height="64"><h2 id="authTitle">Welcome back</h2><p class="sub tagline">14 days. Then beat them.</p><p class="sub" id="authSub">Log in to Catorce</p><label>Email</label><input type="email" id="authEmail" autocomplete="email" placeholder="you@example.com"><label>Password</label><input type="password" id="authPassword" autocomplete="current-password" placeholder="At least 8 characters"><button class="primary" id="authSubmit">Log in</button><div class="err" id="authErr"></div><div class="toggle" id="authToggle">New here? <a id="authSwitch">Create an account</a></div></div></div><header class="header"><button class="logoutbtn" id="logoutBtn" style="display:none">Log out</button>
-<h1>Catorce</h1>
+<div id="authWrap" class="authwrap" style="display:none"><div class="authcard"><img class="authlogo" src="/logo.svg" alt="Catorce" width="64" height="64"><h2 id="authTitle">Welcome back</h2><p class="sub tagline">14 days. Then beat them.</p><p class="sub" id="authSub">Log in to Catorce</p><label>Email</label><input type="email" id="authEmail" autocomplete="email" placeholder="you@example.com"><label>Password</label><input type="password" id="authPassword" autocomplete="current-password" placeholder="At least 8 characters"><button class="primary" id="authSubmit">Log in</button><div class="err" id="authErr"></div><div class="toggle" id="authToggle">New here? <a id="authSwitch">Create an account</a></div></div></div><header class="header"><h1>Catorce</h1>
 <p id="subHdr">2-week cycle</p>
 </header>
 <main>
@@ -202,25 +201,11 @@ html,body{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,A
 <div class="startbar" id="startBar" hidden></div>
 <div class="wrap">
 <div id="overBar"></div>
-<div class="daynav">
-<div class="daylabel">
-<div class="d" id="dayNumLbl">Monday</div>
-<div class="t" id="dayTitleLbl">—</div>
-<div id="restLbl"></div>
-</div>
-<button id="prevDay" aria-label="Previous day">‹</button>
-<button id="nextDay" aria-label="Next day">›</button>
-</div>
-<div class="dayprog"><i id="dayProg"></i></div>
-<p class="dayprogtxt" id="dayProgTxt"></p>
+<div id="dayHead"></div>
 <div id="modeBar"></div>
 <div id="dayCards"></div>
 <div id="lightBar"></div>
-<div class="actions">
-<button class="btn-primary" id="markAll">Mark all done</button>
-<button class="btn-ghost" id="resetDay">Reset day</button>
-</div>
-<div class="weighrow">
+<div class="weighrow" id="weighRow">
 <label>Weight today (kg)</label>
 <input type="text" inputmode="decimal" autocomplete="off" id="weightInput" placeholder="—"/>
 </div>
@@ -234,29 +219,21 @@ html,body{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,A
 <div class="wrap">
 <div id="sumView"></div>
 <button type="button" class="sfinish" id="finishCycle">Finish this cycle early</button>
+<button type="button" class="tlink quiet" id="logoutBtn">Log out</button>
 </div>
 </section>
 </main>
 <nav class="nav">
-<button id="tabToday" class="active"><span class="ic">◉</span>Today</button>
-<button id="tabPlan"><span class="ic">▤</span>Plan</button>
-<button id="tabSummary"><span class="ic">▣</span>Summary</button>
+<button id="tabToday" class="active"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5.5V11l3.5 2M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0z"/></svg>Today</button>
+<button id="tabPlan"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h14v13H4zM4 9h14M8 3v4M14 3v4"/></svg>Plan</button>
+<button id="tabSummary"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16l5-5 4 3 7-8M14 6h5v5"/></svg>Progress</button>
 </nav>
 <div class="toast" id="toast"></div>
 <script src="/session.js"></script>
 <script src="/overview.js"></script>
+<script src="/today.js"></script>
 <script src="/plan.js"></script>
 <script>
-const DOW=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
-function dayName(n){
-if(S.cycle&&S.cycle.start_date){
-const base=new Date(String(S.cycle.start_date).slice(0,10)+'T00:00:00');
-base.setDate(base.getDate()+(n-1));
-const M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];return DOW[base.getDay()].slice(0,3)+' · '+M[base.getMonth()]+' '+base.getDate();
-}
-return DOW[((n-1)%7+1)%7];
-}
-const CHECK_ITEMS=['Both sessions done (or autoregulated)','8–9 h sleep','10 min mobility + prehab','Logged how I feel'];
 const WEEK=d=>d<=7?1:2;
 let S={cycle:null,days:[],task_progress:[],weights:[],checklist:[],history:[],records:[],light:[],sets:[]};
 let cur=1, todayDay=1;
@@ -277,7 +254,6 @@ function setMode(n,m){upsertTP(n,'mode',0,m==='match');renderToday();api('/api/t
 function renderModeBar(){const el=$('modeBar');if(!el)return;if(!hasModes(cur)){el.innerHTML='';return;}const m=dayMode(cur);el.innerHTML='<div class="modebar"><h3>Playing a match?</h3><div class="modebtns"><button id="modeMatch" class="'+(m==='match'?'on':'')+'">Match</button><button id="modeNoMatch" class="'+(m==='nomatch'?'on':'')+'">No match</button></div>'+(m?'':'<p class="modehint">Choose one to see today\u2019s tasks.</p>')+'</div>';$('modeMatch').onclick=()=>setMode(cur,'match');$('modeNoMatch').onclick=()=>setMode(cur,'nomatch');}
 function dayData(n){return S.days.find(d=>d.day_num===n)||{day_num:n,title:'',sessions:[],is_rest:false,week:WEEK(n)};}
 function taskDone(n,s,i){const r=S.task_progress.find(t=>t.day_num===n&&t.session===s&&t.task_index===i);return r?r.done:false;}
-function checkDone(n,i){const r=S.checklist.find(c=>c.day_num===n&&c.item_index===i);return r?r.done:false;}
 function dayCompletion(n){const l=allTasks(n),total=l.length,done=l.filter(x=>taskDone(n,x.s,x.i)).length;if(!total)return {done:0,total:0,pct:0};return {done,total,pct:Math.round(done/total*100)};}
 // Days of this cycle that are already over (0-14). Today is not finished, so it is not counted.
 let finishedDays=0;
@@ -452,9 +428,7 @@ q('[data-ct=redo]').disabled=!['work','paused','rest'].includes(p);q('[data-ct=s
 document.querySelectorAll('#'+CT.s+'Card .task.station').forEach(r=>r.classList.toggle('now',['ready','count','work'].includes(p)&&ctActive()&&+r.dataset.i===st.i));}
 
 function renderCard(n,sess,tasks){
-const so=sessionOf(n,sess);
-let done=0;tasks.forEach(x=>{if(taskDone(n,sess,x.i))done++;});
-let h='<div class="card" id="'+sess+'Card"><div class="cardhead"><h3><b>'+so.time+'</b>'+esc(so.name)+'</h3><span class="count">'+done+'/'+tasks.length+'</span><button type="button" class="cedit" data-edit="'+sess+'" aria-label="Edit '+esc(so.name)+'">Edit</button></div>';
+let h='<div class="card" id="'+sess+'Card">';
 const info=circuitInfo(tasks);
 if(!info){tasks.forEach(x=>{h+=taskRow(n,sess,x);});h+='</div>';return h;}
 if(!CT||CT.key!==ctKey(n,sess)){if(ctActive()){/* keep the circuit in progress of another day alive */}else CT=ctFresh(n,sess,info);}
@@ -467,12 +441,8 @@ h+='</div>';
 return h;
 }
 function upsertTP(n,s,i,dn){const r=S.task_progress.find(t=>t.day_num===n&&t.session===s&&t.task_index===i);if(r)r.done=dn;else S.task_progress.push({day_num:n,session:s,task_index:i,done:dn});}
-function upsertCK(n,i,dn){const r=S.checklist.find(c=>c.day_num===n&&c.item_index===i);if(r)r.done=dn;else S.checklist.push({day_num:n,item_index:i,done:dn});}
 function setTask(n,s,i,dn){upsertTP(n,s,i,dn);renderToday();api('/api/task',{cycle_id:cid(),day_num:n,session:s,task_index:i,done:dn}).catch(()=>toast('Save failed'));}
-function setCheck(n,i,dn){upsertCK(n,i,dn);renderChecklist();api('/api/checklist',{cycle_id:cid(),day_num:n,item_index:i,done:dn}).catch(()=>toast('Save failed'));}
 function bindTasks(){
-document.querySelectorAll('#dayCards [data-edit]').forEach(b=>{b.onclick=()=>openEditor(cur,b.dataset.edit);});
-document.querySelectorAll('#dayCards [data-new]').forEach(b=>{b.onclick=()=>openEditor(cur);});
 document.querySelectorAll('#dayCards .task').forEach(el=>{
 el.onclick=(e)=>{if(e.target.closest('.metric'))return;const s=el.dataset.sess;const i=+el.dataset.i;
 if(el.classList.contains('srow')){openSets(cur,s,i,taskText(cur,s,i));return;}
@@ -487,36 +457,21 @@ inp.oninput=()=>{const ss=inp.dataset.sess,ii=+inp.dataset.i;const t=taskText(cu
 document.querySelectorAll('.circuit [data-ct]').forEach(b=>{b.onclick=e=>{e.stopPropagation();const a=b.dataset.ct;const s=b.closest('.circuit').id.slice(3);if(!CT||CT.key!==ctKey(cur,s)){if(CT&&CT.running){toast('Another circuit is running');return;}CT=ctFresh(cur,s,circuitInfo(visibleTasks(cur,s)));}if(a==='main')ctMain();else if(a==='redo')ctRedo();else if(a==='skip')ctSkip();else ctReset();};});
 if(CT&&CT.n===cur)ctPaint();
 }
-function renderChecklist(){if(!document.getElementById('checklist'))return;
-let h='';
-CHECK_ITEMS.forEach((it,i)=>{
-const dn=checkDone(cur,i);
-h+='<div class="task'+(dn?' done':'')+'" data-chk="'+i+'"><div class="box">'+(dn?'✓':'')+'</div><div class="label">'+esc(it)+'</div></div>';
-});
-$('checklist').innerHTML=h;
-$('checklist').querySelectorAll('[data-chk]').forEach(el=>{
-el.onclick=()=>{const i=+el.dataset.chk;setCheck(cur,i,!checkDone(cur,i));};
-});
-}
 function renderToday(){
-const d=dayData(cur);
-$('dayNumLbl').textContent=dayName(cur);
-$('dayTitleLbl').textContent=d.title||'';
-let pills=d.is_rest?'<span class="rest-pill">REST DAY</span>':'';
-if(hasModes(cur)&&dayMode(cur))pills+='<span class="rest-pill">'+(dayMode(cur)==='match'?'MATCH':'NO MATCH')+'</span>';
-if(cur===todayDay&&!cycleOver())pills+='<span class="today-pill">TODAY</span>';
-$('restLbl').innerHTML=pills;
-const c=dayCompletion(cur);
-$('dayProg').style.width=c.pct+'%';
-$('dayProgTxt').textContent=c.total?c.done+' of '+c.total+' done':'';
+if(openSess&&!sessionOf(cur,openSess))openSess=null;
+document.body.classList.toggle('insess',!!openSess);
+$('dayHead').innerHTML=S.cycle?dayHeadHTML(cur):'';
 renderModeBar();
-renderLightBar();
 $('dayCards').innerHTML=dayCardsHTML(cur);
-bindTasks();
+// Light day and body weight belong to the day, and only once it has come.
+const own=!openSess&&cur<=todayDay;
+if(own)renderLightBar();else $('lightBar').innerHTML='';
+$('weighRow').hidden=!own;
 const w=S.weights.find(x=>x.day_num===cur);
 $('weightInput').value=w?w.weight_kg:'';
-renderChecklist();
+bindTasks();
 renderStart();
+$('overBar').hidden=!!openSess;
 renderOver();
 }
 function computeSummary(){
@@ -580,18 +535,9 @@ function showTab(t){
 $('tabToday').classList.toggle('active',t==='today');
 $('tabPlan').classList.toggle('active',t==='plan');
 $('tabSummary').classList.toggle('active',t==='summary');
-if(t==='plan'){planDay=null;renderPlan();}
+if(t==='plan'){planWeek=null;renderPlan();}
 if(t==='summary'){sumPage='main';renderSummary();}
 window.scrollTo(0,0);
-}
-function markAll(){
-allTasks(cur).forEach(({s,i})=>{if(!taskDone(cur,s,i)){upsertTP(cur,s,i,true);api('/api/task',{cycle_id:cid(),day_num:cur,session:s,task_index:i,done:true});}});
-renderToday();toast('All tasks marked done');
-}
-function resetDay(){
-allTasks(cur).forEach(({s,i})=>{if(taskDone(cur,s,i)){upsertTP(cur,s,i,false);api('/api/task',{cycle_id:cid(),day_num:cur,session:s,task_index:i,done:false});}});
-(S.sets||[]).filter(r=>r.cycle_id===cid()&&r.day_num===cur&&r.sets.some(x=>x.d)).forEach(r=>{r.sets.forEach(x=>{x.d=false;});queueSets(r);});
-renderToday();toast('Day reset');
 }
 function saveWeight(){
 const v=parseFloat(String($('weightInput').value).trim().replace(',','.'));
@@ -612,24 +558,21 @@ api('/api/weight',{cycle_id:cid(),day_num:cur,weight_kg:v}).then(()=>toast('Weig
       else toast('Could not finish cycle');
     }catch(e){toast('Could not finish cycle');}
   }
-  $('prevDay').onclick=()=>{if(cur>1){cur--;renderToday();}};
-  $('nextDay').onclick=()=>{if(cur<14){cur++;renderToday();}};
-  $('markAll').onclick=markAll;
-  $('resetDay').onclick=resetDay;
   $('weightInput').onchange=saveWeight;
   $('weightInput').oninput=saveWeightDebounced;
   $('finishCycle').onclick=finishCycle;
-  $('tabToday').onclick=()=>showTab('today');
+  $('today').addEventListener('click',todayClick);
+  $('tabToday').onclick=()=>{cur=todayDay;openSess=null;showTab('today');renderToday();window.scrollTo(0,0);};
   $('tabPlan').onclick=()=>showTab('plan');
   $('tabSummary').onclick=()=>showTab('summary');$('authSubmit').onclick=submitAuth;$('logoutBtn').onclick=logout;$('authPassword').addEventListener('keydown',e=>{if(e.key==='Enter')submitAuth();});setAuthMode('login');
-  var authMode='login';function showAuth(){$('authWrap').style.display='flex';$('logoutBtn').style.display='none';}function hideAuth(){$('authWrap').style.display='none';$('logoutBtn').style.display='block';}function setAuthMode(m){authMode=m;$('authTitle').textContent=m==='login'?'Welcome back':'Create your account';$('authSub').textContent=m==='login'?'Log in to Catorce':'Start with Catorce';$('authSubmit').textContent=m==='login'?'Log in':'Create account';$('authPassword').setAttribute('autocomplete',m==='login'?'current-password':'new-password');$('authToggle').innerHTML=m==='login'?'New here? <a id="authSwitch">Create an account</a>':'Have an account? <a id="authSwitch">Log in</a>';$('authSwitch').onclick=()=>{setAuthMode(authMode==='login'?'signup':'login');$('authErr').textContent='';};}async function submitAuth(){const email=$('authEmail').value.trim();const password=$('authPassword').value;$('authErr').textContent='';if(!email||!password){$('authErr').textContent='Please enter email and password';return;}$('authSubmit').disabled=true;try{const r=await fetch('/api/auth/'+(authMode==='login'?'login':'signup'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})});const d=await r.json();if(!r.ok){$('authErr').textContent=d.error||'Something went wrong';}else{$('authPassword').value='';hideAuth();await init();showTab('today');}}catch(e){$('authErr').textContent='Network error';}$('authSubmit').disabled=false;}async function logout(){try{await fetch('/api/auth/logout',{method:'POST'});}catch(e){}location.reload();}async function init(){
+  var authMode='login';function showAuth(){$('authWrap').style.display='flex';}function hideAuth(){$('authWrap').style.display='none';}function setAuthMode(m){authMode=m;$('authTitle').textContent=m==='login'?'Welcome back':'Create your account';$('authSub').textContent=m==='login'?'Log in to Catorce':'Start with Catorce';$('authSubmit').textContent=m==='login'?'Log in':'Create account';$('authPassword').setAttribute('autocomplete',m==='login'?'current-password':'new-password');$('authToggle').innerHTML=m==='login'?'New here? <a id="authSwitch">Create an account</a>':'Have an account? <a id="authSwitch">Log in</a>';$('authSwitch').onclick=()=>{setAuthMode(authMode==='login'?'signup':'login');$('authErr').textContent='';};}async function submitAuth(){const email=$('authEmail').value.trim();const password=$('authPassword').value;$('authErr').textContent='';if(!email||!password){$('authErr').textContent='Please enter email and password';return;}$('authSubmit').disabled=true;try{const r=await fetch('/api/auth/'+(authMode==='login'?'login':'signup'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})});const d=await r.json();if(!r.ok){$('authErr').textContent=d.error||'Something went wrong';}else{$('authPassword').value='';hideAuth();await init();showTab('today');}}catch(e){$('authErr').textContent='Network error';}$('authSubmit').disabled=false;}async function logout(){try{await fetch('/api/auth/logout',{method:'POST'});}catch(e){}location.reload();}async function init(){
     try{
       const r=await fetch('/api/state');if(r.status===401){showAuth();return false;}const data=await r.json();
       if(!r.ok||!data.days)throw 0;
       S=data;S.loaded=true;setupPlan();hideAuth();
     }catch(e){if(S.loaded)toast('Could not load data');else S.failed=true;}
     computeToday();
-    cur=todayDay;
+    cur=todayDay;openSess=null;
     if(S.cycle){$('subHdr').textContent=(S.user&&S.user.email?S.user.email:'')+' · Cycle '+S.cycle.cycle_num+' · starts '+String(S.cycle.start_date).slice(0,10);}
     renderToday();
   }

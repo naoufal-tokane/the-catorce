@@ -46,10 +46,6 @@ function applyPlan() {
     S.days.push({ day_num: n, week: n > 7 ? 2 : 1, title: p.title, sessions: p.sessions, is_rest: !p.sessions.length || /^rest$/i.test(p.title) });
   }
 }
-function dayCardsHTML(n) {
-  const h = sessionsOf(n).map(s => { const l = visibleTasks(n, s.id); return l.length || !s.tasks.length ? renderCard(n, s.id, l) : ''; }).join('');
-  return h || (sessionsOf(n).length ? '' : '<div class="pempty"><p>No sessions. This is a rest day.</p><button type="button" data-new="1">Add a session</button></div>');
-}
 
 // ---- Loading, no connection, and accounts without a plan. Returns true while the normal screens stay hidden.
 function gate() {
@@ -58,7 +54,7 @@ function gate() {
   el.classList.toggle('active', !ready);
   if (ready) return false;
   ['today', 'plan', 'summary'].forEach(x => $(x).classList.remove('active'));
-  const box = (h, p, b) => '<div class="gate"><img src="/logo.svg" alt="" width="72" height="72">' + (h ? '<h2>' + h + '</h2>' : '') + '<p>' + p + '</p>' + (b ? '<button type="button" class="sgo">' + b + '</button>' : '') + '</div>';
+  const box = (h, p, b) => '<div class="gate"><img src="/logo.svg" alt="" width="72" height="72">' + (h ? '<h2>' + h + '</h2>' : '') + '<p>' + p + '</p>' + (b ? '<button type="button" class="mainbtn">' + b + '</button>' : '') + '</div>';
   if (S.failed) {
     el.innerHTML = box('No connection', 'Your plan and results are safe. Check your signal and try again.', 'Try again');
     el.querySelector('button').onclick = () => { S.failed = false; gate(); init(); };
@@ -66,7 +62,9 @@ function gate() {
   else {
     const who = S.user && S.user.first_name ? ', ' + esc(S.user.first_name) : '';
     el.innerHTML = box('Welcome' + who, 'Your plan is 14 days that repeat. Put your first session on a day, and add the rest whenever you like.', 'Build my plan');
-    el.querySelector('button').onclick = () => { for (let n = 1; n <= 14; n++) S.plan[n] = { title: 'Rest', sessions: [] }; applyPlan(); showTab('plan'); };
+    el.querySelector('button').onclick = () => { for (let n = 1; n <= 14; n++) S.plan[n] = { title: 'Rest', sessions: [] }; applyPlan(); goDay(todayDay); showTab('today'); openEditor(todayDay); };
+    el.querySelector('.gate').insertAdjacentHTML('beforeend', '<button type="button" class="tlink">Log out</button>');
+    el.querySelector('.tlink').onclick = logout;
   }
   return true;
 }
@@ -118,7 +116,7 @@ function openEditor(n, id) {
   // The "Repeat circuit" line becomes the circuit switch; "after" remembers how many exercises follow it.
   const circuit = { on: r >= 0, n: info ? info.rounds : 3, rest: info ? info.rest : 60, i: r >= 0 ? tasks[r].i : null, t: r >= 0 ? tasks[r].t : '', after: r >= 0 ? tasks.length - 1 - r : 0 };
   if (r >= 0) tasks.splice(r, 1);
-  ED = { n: s ? n : null, id: s ? s.id : null, to: n, name: s ? s.name : '', time: s ? s.time : '18:30', ck: s ? s.ck : undefined, tasks, circuit, match: tasks.some(x => taskTag(x.t)), page: 'session', days: false, ask: false, dirty: false, err: '' };
+  ED = { n: s ? n : null, id: s ? s.id : null, to: n, name: s ? s.name : '', time: s ? s.time : '18:30', ck: s ? s.ck : undefined, tasks, circuit, match: tasks.some(x => taskTag(x.t)), page: s ? 'session' : 'what', days: false, more: false, ask: false, dirty: false, err: '' };
   const el = document.createElement('div');
   el.id = 'editor'; el.className = 'sscreen ed'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', s ? 'Edit session' : 'New session');
   el.onclick = edClick; el.oninput = edInput; el.onkeydown = edKey; el.onpointerdown = edDrag;
@@ -132,32 +130,46 @@ function closeEditor() {
   ED = null; document.body.style.overflow = '';
 }
 const edBtn = (a, cls, txt, k, attrs) => '<button type="button" data-e="' + a + '"' + (k != null ? ' data-k="' + k + '"' : '') + ' class="' + cls + '"' + (attrs || '') + '>' + txt + '</button>';
-const edStep = (txt, v, a, what) => '<div class="sline2"><span>' + txt + '</span>' + edBtn(a + '-', 'sround sm', '\u2212', null, ' aria-label="Less, ' + what + '"') + '<b>' + v + '</b>' + edBtn(a + '+', 'sround sm', '+', null, ' aria-label="More, ' + what + '"') + '</div>';
+const edStep = (txt, v, a, what) => '<div class="sline2"><span>' + txt + '</span>' + edBtn(a + '-', 'sround', '\u2212', null, ' aria-label="Less, ' + what + '"') + '<b>' + v + '</b>' + edBtn(a + '+', 'sround', '+', null, ' aria-label="More, ' + what + '"') + '</div>';
 const edSwitch = (txt, sub, on, a) => edBtn(a, 'eswitch' + (on ? ' on' : ''), '<span>' + txt + (sub ? '<small>' + sub + '</small>' : '') + '</span><i></i>', null, ' role="switch" aria-checked="' + on + '"');
 function edDraw(top) {
   const el = $('editor'), old = el.querySelector('.escroll'), y = old && !top ? old.scrollTop : 0;
-  el.innerHTML = '<div class="sin">' + (ED.page === 'session' ? edSession() : ED.page === 'pick' ? edPick() : edExercise()) + '</div>';
+  el.innerHTML = '<div class="sin">' + ({ session: edSession, what: edWhat, copy: edCopy, when: edWhen, pick: edPick, ex: edExercise })[ED.page]() + '</div>';
   el.querySelector('.escroll').scrollTop = y;
   if (top) { const f = el.querySelector('[data-focus]'); if (f) f.focus({ preventScroll: true }); }
 }
 function edSession() {
-  const c = ED.circuit, isNew = ED.n == null, blank = isNew && !ED.tasks.length;
-  const from = {}; if (blank) Object.values(S.plan).forEach(d => d.sessions.forEach(s => { if (s.tasks.length && !/^rest$/i.test(s.name)) from[s.name] = from[s.name] || s; }));
-  const copy = Object.keys(from).slice(0, 12);
-  const note = passed(ED.to) || (!isNew && passed(ED.n)) ? 'That day has passed in this cycle, so this starts next cycle' : isNew ? 'Repeats on this day in every cycle' : 'Changes this day in every cycle from now on';
-  const days = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].map(i => edBtn('day', i === ED.to ? 'on' : S.plan[i].sessions.length ? 'busy' : '', S.cycle ? WEEKDAYS[dayDate(i).getDay()].charAt(0) : i, i, ' aria-pressed="' + (i === ED.to) + '" aria-label="' + dayWords(i) + '"')).join('');
-  return '<div class="stop">' + edBtn('cancel', 'squiet', 'Cancel') + (isNew ? '' : edBtn('ask', 'squiet bad', 'Delete')) + '</div><div class="escroll">'
-    + '<input class="ename" data-f="name" aria-label="Session name" placeholder="Session name" maxlength="60" autocomplete="off" enterkeyhint="done" value="' + esc(ED.name) + '"' + (isNew ? ' data-focus="1"' : '') + '>' + (ED.err ? '<p class="eerr" role="alert">' + ED.err + '</p>' : '')
-    + (copy.length ? '<p class="elabel">Or copy one you already have</p><div class="echips">' + copy.map(k => edBtn('copy', '', esc(k), esc(k))).join('') + '</div>' : '')
+  const c = ED.circuit, isNew = ED.n == null;
+  const more = ED.more || c.on || ED.match, note = passed(ED.to) || (!isNew && passed(ED.n)) ? 'That day has passed in this cycle, so this starts next cycle' : isNew ? 'Repeats on this day in every cycle' : 'Changes this day in every cycle from now on';
+  return (isNew ? edTop(esc(ED.name)) + '<div class="escroll">' : '<div class="topline">' + edBtn('cancel', 'tlink', 'Cancel') + edBtn('ask', 'tlink bad', 'Delete') + '</div><div class="escroll">'
+    + '<input class="ename" data-f="name" aria-label="Session name" placeholder="Session name" maxlength="60" autocomplete="off" enterkeyhint="done" value="' + esc(ED.name) + '"' + '>' + (ED.err ? '<p class="eerr" role="alert">' + ED.err + '</p>' : '')
     + '<label class="erow"><span>Starts at</span><input type="time" data-f="time" value="' + ED.time + '" required></label>'
-    + edBtn('days', 'erow', '<span>Day</span><b>' + dayWords(ED.to) + '</b>', null, ' aria-expanded="' + ED.days + '"') + (ED.days ? '<div class="edays">' + days + '</div>' : '')
+    + edBtn('days', 'erow', '<span>Day</span><b>' + dayWords(ED.to) + '</b>', null, ' aria-expanded="' + ED.days + '"') + (ED.days ? edDays() : ''))
     + '<h3 class="sh3">' + (ED.tasks.length ? ED.tasks.length + (ED.tasks.length === 1 ? ' exercise' : ' exercises') : 'Exercises') + '</h3><div class="elist">'
     + ED.tasks.map((x, k) => '<div class="eitem" data-k="' + k + '">' + edBtn('edit', 'emain', '<span>' + esc(readEx(x.t).name) + '<small>' + esc(exSub(x.t)) + '</small></span>', k) + (ED.tasks.length > 1 ? '<button type="button" class="ehandle" data-k="' + k + '" aria-label="Move ' + esc(readEx(x.t).name) + '. Use the up and down arrow keys"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M4 8h14M4 14h14"/></svg></button>' : '') + '</div>').join('')
     + '</div>' + edBtn('add', 'eadd', '+ Add exercise') + (ED.tasks.length ? '' : '<p class="snote">Leave it empty for a session you only tick, like team training.</p>')
-    + '<div class="eextra">' + (ED.tasks.length > 1 || c.on ? edSwitch('Do it as a circuit', 'All exercises in a row, then rest and repeat', c.on, 'circuit') + (c.on ? edStep('Rounds', c.n, 'cn', 'rounds') + edStep('Rest between rounds', fmt(c.rest), 'cr', 'rest') : '') : '')
-    + edSwitch('Match day', 'Ask if you\u2019re playing, with exercises for each answer', ED.match, 'match') + '</div></div>'
-    + (ED.ask ? '<div class="eask"><b>Delete ' + esc(ED.name || 'this session') + ' from every cycle from now on?</b><p>Your past results and records stay.</p><div>' + edBtn('ask', 'sgo calm', 'Keep it') + edBtn('delete', 'sgo red', 'Delete') + '</div></div>'
-      : '<p class="enote">' + note + '</p>' + edBtn('save', 'sgo', ED.busy ? 'Saving\u2026' : 'Save session', null, ED.busy ? ' disabled' : ''));
+    + (more ? '<div class="eextra">' + (ED.tasks.length > 1 || c.on ? edSwitch('Do it as a circuit', 'All exercises in a row, then rest and repeat', c.on, 'circuit') + (c.on ? edStep('Rounds', c.n, 'cn', 'rounds') + edStep('Rest between rounds', fmt(c.rest), 'cr', 'rest') : '') : '')
+    + edSwitch('Match day', 'Ask if you\u2019re playing, with exercises for each answer', ED.match, 'match') + '</div>' : edBtn('more', 'tlink quiet', 'More options')) + '</div>'
+    + (ED.ask ? '<div class="eask"><b>Delete ' + esc(ED.name || 'this session') + ' from every cycle from now on?</b><p>Your past results and records stay.</p><div>' + edBtn('ask', 'mainbtn calm', 'Keep it') + edBtn('delete', 'mainbtn red', 'Delete') + '</div></div>'
+      : '<p class="enote">' + note + '</p>' + edBtn('save', 'mainbtn', ED.busy ? 'Saving\u2026' : 'Save session', null, ED.busy ? ' disabled' : ''));
+}
+// A new session in short steps: what it is, when it is, and its exercises if it has any.
+// [key, title, text, name, exercises, ask for exercises after "when"]
+const WHAT = [['gym', 'Gym', 'Sets, reps and weights', 'Gym', [], true], ['run', 'Run', 'Write down the distance', 'Run', ['Run (log distance)'], false], ['team', 'Team training', 'Just tick it when done', 'Team training', [], false], ['match', 'Match', 'Asks on the day if you\u2019re playing', 'Match', ['Match: Match', 'No match: Training instead'], false], ['other', 'Something else', 'Choose the name and exercises', '', [], true], ['copy', 'Copy one of my sessions', 'With all its exercises']];
+const edChoice = (a, k, name, sub) => edBtn(a, 'echoice', '<span><b>' + esc(name) + '</b><small>' + esc(sub) + '</small></span>' + CHEVRON, esc(k));
+const edTop = t => '<div class="topline">' + edBtn('back', 'iback', BACK, null, ' aria-label="Back"') + '</div><h1 class="ttl">' + t + '</h1>';
+const copyable = () => { const o = {}; Object.values(S.plan).forEach(d => d.sessions.forEach(s => { if (s.tasks.length && !/^rest$/i.test(s.name)) o[s.name] = o[s.name] || s; })); return Object.values(o); };
+function edWhat() {
+  return edTop('What do you want to add?') + '<div class="escroll echoices">' + WHAT.filter(z => z[0] !== 'copy' || copyable().length).map(z => edChoice('what', z[0], z[1], z[2])).join('') + '</div>';
+}
+function edCopy() {
+  return edTop('Which one?') + '<div class="escroll echoices">' + copyable().map(s => { const k = s.tasks.filter(x => !REPEAT.test(stripTag(x.t))).length; return edChoice('copy', s.name, s.name, k + (k === 1 ? ' exercise' : ' exercises')); }).join('') + '</div>';
+}
+const edDays = () => '<div class="dstrip two">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].map(i => dayCell(i, i === ED.to, 'data-e="day" data-k="' + i + '"')).join('') + '</div>';
+function edWhen() {
+  return edTop('When is it?') + '<div class="escroll"><label class="efield"><span>Name</span><input data-f="name" maxlength="60" autocomplete="off" enterkeyhint="done" value="' + esc(ED.name) + '"></label>' + (ED.err ? '<p class="eerr" role="alert">' + ED.err + '</p>' : '')
+    + '<p class="elabel">Day</p>' + edDays() + '<label class="erow"><span>Starts at</span><input type="time" data-f="time" value="' + ED.time + '" required></label></div><p class="enote">' + (passed(ED.to) ? 'That day has passed in this cycle, so this starts next cycle' : 'It repeats on this day every two weeks') + '</p>'
+    + (ED.fill ? edBtn('next', 'mainbtn', 'Next: exercises') : edBtn('save', 'mainbtn', ED.busy ? 'Saving\u2026' : 'Save session', null, ED.busy ? ' disabled' : ''));
 }
 // Step 1 of a new exercise: its name, from the ones you know or a new one.
 function edPickRows() {
@@ -167,17 +179,17 @@ function edPickRows() {
   return (q && !exact ? edBtn('newname', 'emain eadd', '<span>Add \u201c' + esc(q) + '\u201d</span>') : '') + all.slice(0, 30).map(x => edBtn('known', 'emain', '<span>' + esc(x.name) + (x.x ? '<small>' + esc(exSub(writeEx({ ...x.x, when: null }))) + '</small>' : '') + '</span>', esc(x.name))).join('');
 }
 function edPick() {
-  return '<div class="stop">' + edBtn('back', 'squiet', 'Cancel') + '</div><input class="sfind" type="search" data-f="find" data-focus="1" aria-label="Exercise name" placeholder="Exercise name" maxlength="80" autocomplete="off" enterkeyhint="done" value="' + esc(ED.find) + '"><div class="escroll" id="edRows">' + edPickRows() + '</div>';
+  return '<div class="topline">' + edBtn('back', 'tlink', 'Cancel') + '</div><input class="sfind" type="search" data-f="find" data-focus="1" aria-label="Exercise name" placeholder="Exercise name" maxlength="80" autocomplete="off" enterkeyhint="done" value="' + esc(ED.find) + '"><div class="escroll" id="edRows">' + edPickRows() + '</div>';
 }
 function edExercise() {
   const x = ED.x, kinds = ['kg', 'reps', 'time', 'km', 'tick'];
   if (!kinds.includes(x.kind)) kinds.push(x.kind);
   const when = [['', 'Always'], ['match', 'If I play'], ['nomatch', 'If not']];
-  return '<div class="stop">' + edBtn('back', 'squiet', 'Cancel') + (ED.xi >= 0 ? edBtn('remove', 'squiet bad', 'Remove') : '') + '</div><div class="escroll"><input class="ename" data-f="exname" aria-label="Exercise name" placeholder="Exercise name" maxlength="80" autocomplete="off" enterkeyhint="done" value="' + esc(x.name) + '">' + (ED.err ? '<p class="eerr" role="alert">' + ED.err + '</p>' : '')
+  return '<div class="topline">' + edBtn('back', 'tlink', 'Cancel') + (ED.xi >= 0 ? edBtn('remove', 'tlink bad', 'Remove') : '') + '</div><div class="escroll"><input class="ename" data-f="exname" aria-label="Exercise name" placeholder="Exercise name" maxlength="80" autocomplete="off" enterkeyhint="done" value="' + esc(x.name) + '">' + (ED.err ? '<p class="eerr" role="alert">' + ED.err + '</p>' : '')
     + '<p class="elabel">What do you write down?</p><div class="ekinds">' + kinds.map(k => edBtn('kind', k === x.kind ? 'on' : '', KINDS[k][0], k, ' aria-pressed="' + (k === x.kind) + '"')).join('') + '</div>'
     + (hasSets(x.kind) ? '<div class="esteps">' + edStep('Sets', x.n, 'xn', 'sets') + edStep(x.a ? 'Reps, from' : 'Reps', x.a || 'Max', 'xa', 'lowest reps') + (x.a ? edStep('Reps, up to', x.b, 'xb', 'highest reps') : '') + '</div>' + edSwitch('Each side', 'One leg or one arm at a time', !!x.side, 'side') + edStep('Effort, RPE', x.rpe || 'Off', 'xr', 'effort') : '')
     + (ED.match ? '<p class="elabel">When do you do it?</p><div class="ekinds three">' + when.map(w => edBtn('when', w[0] === (x.when || '') ? 'on' : '', w[1], w[0], ' aria-pressed="' + (w[0] === (x.when || '')) + '"')).join('') + '</div>' : '')
-    + '</div>' + edBtn('exdone', 'sgo', ED.xi < 0 ? 'Add to session' : 'Done');
+    + '</div>' + edBtn('exdone', 'mainbtn', ED.xi < 0 ? 'Add to session' : 'Done');
 }
 function edInput(e) {
   const f = e.target.dataset.f, v = e.target.value;
@@ -190,7 +202,7 @@ function edKey(e) {
   if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); if (e.target.dataset.f === 'find') { const b = $('edRows').querySelector('button'); if (b && ED.find.trim()) b.click(); } else e.target.blur(); }
   const k = e.target.classList.contains('ehandle') ? +e.target.dataset.k : -1, d = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
   if (k >= 0 && d && ED.tasks[k + d]) { e.preventDefault(); edMove(k, k + d); edDraw(); $('editor').querySelector('.ehandle[data-k="' + (k + d) + '"]').focus(); }
-  if (e.key === 'Escape') edAct(ED.page === 'session' ? 'cancel' : 'back');
+  if (e.key === 'Escape') edAct(ED.page === 'session' && ED.n != null ? 'cancel' : 'back');
 }
 function edMove(a, b) { ED.tasks.splice(b, 0, ED.tasks.splice(a, 1)[0]); ED.dirty = true; }
 // Drag an exercise by its handle; the others make room while it moves.
@@ -216,17 +228,27 @@ function edAct(a, k) {
   const c = ED.circuit, x = ED.x, lim = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   let top = false;
   if (a !== 'save' && a !== 'exdone') ED.err = '';
+  if (a === 'back' && ED.page === 'what') a = 'cancel';
   if (a === 'cancel') { if (ED.busy || (ED.dirty && !confirm('Leave without saving your changes?'))) return; closeEditor(); return; }
   if (a === 'save') return edSave(false);
   if (a === 'delete') return edSave(true);
   if (a === 'ask') ED.ask = !ED.ask;
   else if (a === 'days') ED.days = !ED.days;
   else if (a === 'day') { ED.to = +k; ED.days = false; ED.dirty = true; }
+  else if (a === 'more') ED.more = true;
+  else if (a === 'what') {
+    const z = WHAT.find(q => q[0] === k);
+    if (k === 'copy') ED.page = 'copy';
+    else { const c0 = { on: false, n: 3, rest: 60, i: null, t: '', after: 0 }; Object.assign(ED, { page: 'when', name: z[3], tasks: z[4].map(t => ({ i: null, t })), match: k === 'match', circuit: c0, ck: undefined, fill: z[5], dirty: true }); }
+    top = true;
+  }
+  else if (a === 'next') { if (!ED.name.trim()) { ED.err = 'Give the session a name.'; edDraw(); return; } ED.page = 'session'; top = true; }
   else if (a === 'copy') {
     const s = Object.values(S.plan).flatMap(d => d.sessions).find(q => q.name === k && q.tasks.length), to = ED.to;
     const list = s.tasks.map((q, i) => ({ i, t: q.t })), at = list.findIndex(q => REPEAT.test(stripTag(q.t)));
     if (at >= 0) { const info = circuitInfo(list.map(q => ({ i: q.i, t: stripTag(q.t) }))) || { rounds: 3, rest: 60 }; ED.circuit = { on: true, n: info.rounds, rest: info.rest, i: at, t: list[at].t, after: list.length - 1 - at }; list.splice(at, 1); }
-    Object.assign(ED, { to, name: ED.name.trim() || s.name, time: s.time, ck: s.ck, tasks: list, match: list.some(q => taskTag(q.t)), dirty: true });
+    Object.assign(ED, { to, page: 'when', fill: false, name: s.name, time: s.time, ck: s.ck, tasks: list, match: list.some(q => taskTag(q.t)), dirty: true });
+    top = true;
   }
   else if (a === 'circuit') { c.on = !c.on; ED.dirty = true; }
   else if (a === 'cn-' || a === 'cn+') { c.n = lim(c.n + (a === 'cn+' ? 1 : -1), 1, 20); c.edited = ED.dirty = true; }
@@ -239,7 +261,7 @@ function edAct(a, k) {
     ED.x = q && q.x ? { ...q.x, when: null } : { when: null, name: q ? q.name : upFirst(ED.find.trim()), kind: 'kg', n: 3, a: 8, b: 10, side: '', rpe: 0 };
     ED.xi = -1; ED.page = 'ex'; top = true;
   }
-  else if (a === 'back') { ED.page = 'session'; return edReturn(); }
+  else if (a === 'back') { if (ED.page === 'when' || ED.page === 'copy') { ED.page = 'what'; top = true; } else if (ED.page === 'session') { ED.page = 'when'; top = true; } else { ED.page = 'session'; return edReturn(); } }
   else if (a === 'remove') { ED.tasks.splice(ED.xi, 1); ED.dirty = true; ED.page = 'session'; return edReturn(); }
   else if (a === 'kind') x.kind = k;
   else if (a === 'when') x.when = k || null;
@@ -271,7 +293,7 @@ function freeId(n) {
 async function edSave(del) {
   if (ED.busy) return;
   const name = ED.name.trim(), from = ED.n, to = del ? from : ED.to;
-  if (!del && !name) { ED.err = 'Give the session a name.'; edDraw(); const f = $('editor').querySelector('.ename'); f.focus(); return; }
+  if (!del && !name) { ED.err = 'Give the session a name.'; edDraw(); $('editor').querySelector('[data-f=name]').focus(); return; }
   const next = {};
   if (from != null) next[from] = S.plan[from].sessions.filter(s => s.id !== ED.id);
   if (!del) {
@@ -294,7 +316,8 @@ async function edSave(del) {
   if (!ok) { ED.busy = false; edDraw(); toast('Not saved. Check your connection and try again'); return; }
   S.kept = (S.kept || []).concat(keep);
   Object.keys(next).forEach(n => { S.plan[n] = { title: dayTitle(next[n]), sessions: next[n] }; });
-  applyPlan(); closeEditor(); planDay = to;
+  applyPlan(); closeEditor();
+  if (from !== to) { cur = to; openSess = null; }
   renderToday(); if ($('plan').classList.contains('active')) renderPlan();
   toast(del ? 'Session deleted' : 'Session saved');
 }
