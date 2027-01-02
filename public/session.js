@@ -1,4 +1,4 @@
-// Gym session: log one set at a time, rest in between, then on to the next exercise.
+// Gym session: the sets of one exercise on one screen, a rest countdown, then on to the next exercise.
 // Loaded before the main script in index.html and uses its helpers (S, cur, metricFields, history, setMetric...).
 // A set is { w: kg, r: reps, d: done }, saved by /api/sets. The best done set is also written to the exercise's own
 // result, so Last, Best, flags, records and charts work as before.
@@ -54,38 +54,23 @@ function setRow(n, sess, x) {
   const h = history(key, n, f);
   const ch = v !== '' && h && h.last != null ? Math.round((v - h.last) * 100) / 100 : 0;
   const sub = v !== '' ? '<span class="rec">' + (isLight(cid(), n) ? 'Light day, not counted' : !h ? 'First result' : (v > h.best ? '<b class="pr">New best</b>, ' : '') + (ch ? '<b class="' + (ch > 0 ? 'pr' : 'sdown') + '">' + (ch > 0 ? '+' : '\u2212') + esc(fmtVal(f, Math.abs(ch))) + '</b>' : h.last != null ? 'same as last time' : 'best ' + esc(fmtVal(f, h.best)))) + '</span>' : '<span class="rec">' + esc(setTarget(x.t, p)) + (h && h.last != null ? ', last time ' + esc(fmtVal(f, h.last)) : '') + '</span>';
-  return '<button type="button" class="task srow' + (all ? ' done' : '') + '" data-sess="' + sess + '" data-i="' + x.i + '"><span class="sring" style="--p:' + (all ? 100 : Math.round(d / tot * 100)) + '"><b>' + (all ? '\u2713' : d ? d + '/' + tot : tot) + '</b></span><span class="label">' + esc(setName(x.t)) + sub + '</span>' + (v !== '' ? '<span class="sres">' + esc(fmtVal(f, v)) + '</span>' : '') + '</button>';
+  return '<button type="button" class="task srow' + (all ? ' done' : '') + '" data-sess="' + sess + '" data-i="' + x.i + '"><span class="sring' + (d && !all ? ' part' : '') + '"><b>' + (all ? '\u2713' : d ? d + '/' + tot : tot) + '</b></span><span class="label">' + esc(setName(x.t)) + sub + '</span>' + (v !== '' ? '<span class="sres">' + esc(fmtVal(f, v)) + '</span>' : '') + '</button>';
 }
-// Set exercises of a day in order, without circuit stations (those have their own timer).
-function setTasks(n) {
-  return sessionsOf(n).flatMap(({ id: s }) => {
+// Set exercises of a day (or of one session) in order, without circuit stations (those have their own timer).
+function setTasks(n, only) {
+  return sessionsOf(n).filter(x => !only || x.id === only).flatMap(({ id: s }) => {
     const l = visibleTasks(n, s), c = circuitInfo(l), st = c ? c.stations.map(x => x.i) : [];
     return l.filter(x => !st.includes(x.i) && setPlan(x.t)).map(x => ({ n, s, i: x.i, t: x.t }));
   });
 }
-function nextSetTask(n, after) {
-  const l = setTasks(n), k = after ? l.findIndex(x => x.s === after.s && x.i === after.i) + 1 : 0;
+function nextSetTask(n, after, only) {
+  const l = setTasks(n, only), k = after ? l.findIndex(x => x.s === after.s && x.i === after.i) + 1 : 0;
   return l.slice(k).concat(l.slice(0, k)).find(x => !taskDone(n, x.s, x.i)) || null;
-}
-function renderStart() {
-  const el = $('startBar');
-  if (!el) return;
-  const nx = nextSetTask(cur);
-  const begun = setTasks(cur).some(x => { const r = setsRow(x.n, x.s, x.i, metricKey(x.t)); return taskDone(x.n, x.s, x.i) || (r && r.sets.some(q => q.d)); });
-  const label = RT ? 'Rest ' + fmt(restLeft()) : nx ? (begun ? 'Continue' : 'Start session') : '';
-  el.hidden = !label;
-  if (!label) return;
-  if (!el.firstChild) { el.innerHTML = '<button type="button"></button>'; }
-  el.firstChild.textContent = label;
-  el.firstChild.onclick = () => {
-    if (RT && RT.ex && RT.ex.cy === cid()) { cur = RT.ex.n; renderToday(); openSets(RT.ex.n, RT.ex.s, RT.ex.i, RT.ex.t, 'rest'); }
-    else { const q = nextSetTask(cur); if (q) openSets(q.n, q.s, q.i, q.t); }
-  };
 }
 
 // ---- Session screen
-let SL = null; // { cy, n, s, i, t, key, p, list, k: current set, view: 'set' | 'rest', menu }
-function openSets(n, s, i, t, view) {
+let SL = null; // { cy, n, s, i, t, key, p, list, k: current set, menu }
+function openSets(n, s, i, t) {
   closeChartSheet(); closeSets();
   const p = setPlan(t);
   if (!p) return;
@@ -101,7 +86,7 @@ function openSets(n, s, i, t, view) {
       return { w: p.kg ? (box !== '' ? box : q ? (q.w || 0) : w0) : null, r: q ? q.r : r0, d: false };
     });
   }
-  SL = { cy: cid(), n, s, i, t, key, p, list, k: Math.max(0, list.findIndex(x => !x.d)), view: view === 'rest' && RT ? 'rest' : 'set', menu: false };
+  SL = { cy: cid(), n, s, i, t, key, p, list, k: Math.max(0, list.findIndex(x => !x.d)), menu: false };
   const el = document.createElement('div');
   el.id = 'setScreen'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', setName(t));
   el.onclick = e => { const b = e.target.closest('[data-a]'); if (b && b.tagName === 'BUTTON') setsAct(b.dataset.a, +b.dataset.k); };
@@ -121,40 +106,34 @@ function drawSets() {
   const { p, list, n, key, k, t } = SL, q = list[k];
   const a = document.activeElement, foc = a && el.contains(a) && a.tagName === 'BUTTON' ? a.dataset.a + '|' + (a.dataset.k || '') : null;
   const btn = (act, cls, txt, lbl, kk) => '<button type="button" data-a="' + act + '"' + (kk != null ? ' data-k="' + kk + '"' : '') + ' class="' + cls + '"' + (lbl ? ' aria-label="' + lbl + '"' : '') + '>' + txt + '</button>';
-  el.className = 'sscreen' + (SL.view === 'rest' ? ' resting' : '');
-  if (SL.view === 'rest') {
-    el.innerHTML = '<div class="sin"><div class="srbar"><i></i></div><div class="srmid"><span>Rest</span><div class="srtime" role="timer"></div><div class="sradj">' + btn('less', '', '\u221215 s', '15 seconds less') + btn('more', '', '+15 s', '15 seconds more') + '</div></div>'
-      + '<div class="srnext"><span>Next: ' + esc(setName(t)) + ', set ' + (k + 1) + ' of ' + list.length + '</span><b>' + (p.kg ? fmtKg(q.w) + ' kg \u00d7 ' : '') + q.r + (p.kg ? '' : ' reps') + '</b></div>'
-      + '<div class="srfoot">' + btn('home', 'squiet', 'Today') + btn('skip', 'sgo', 'I\u2019m ready') + '</div></div>';
-  } else {
-    const last = lastSets(key, n), f = mainField(p), h = history(key, n, f);
-    const info = last ? 'Last time ' + setsText(last, p.kg) : h && h.last != null ? 'Last time ' + fmtVal(f, h.last) : h ? 'Best ' + fmtVal(f, h.best) : 'First time: set your benchmark';
-    const big = (fld, v, unit, less, more) => '<div class="sbig">' + btn(fld + '-', 'sround', '\u2212', less) + '<label><input type="text" inputmode="' + (fld === 'w' ? 'decimal' : 'numeric') + '" autocomplete="off" data-f="' + fld + '" value="' + v + '" class="' + (String(v).length > 4 ? 'long' : '') + '"><span>' + unit + '</span></label>' + btn(fld + '+', 'sround', '+', more) + '</div>';
-    const line = (txt, v, act, l1, l2) => '<div class="sline2"><span>' + txt + '</span>' + btn(act + '-', 'sround sm', '\u2212', l1) + '<b>' + v + '</b>' + btn(act + '+', 'sround sm', '+', l2) + '</div>';
-    el.innerHTML = '<div class="sin"><div class="stop">' + btn('home', 'sback', '<svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 6l-7 7 7 7"/></svg>', 'Back to Today') + btn('rest', 'srmini', '') + btn('menu', 'squiet', SL.menu ? 'Close' : 'Options') + '</div>'
-      + '<h2>' + esc(setName(t)) + '</h2><p class="sinfo">' + esc(setTarget(t, p)) + '<br><span>' + esc(info) + (isLight(cid(), n) ? '. Light day, not counted' : '') + '</span></p>'
-      + (SL.menu
-        ? '<div class="smenu">' + line('Sets', list.length, 'n', 'One set less', 'One set more') + line('Rest', fmt(restLen()), 'len', 'Shorter rest', 'Longer rest')
-          + (chartFieldFor(t) ? btn('chart', 'sitem', 'See progress chart') : '') + (q.d ? btn('undo', 'sitem', 'Undo set ' + (k + 1)) : '') + btn('tick', 'sitem', taskDone(n, SL.s, SL.i) ? 'Mark as not done' : 'Mark done without logging') + '</div>'
-        : '<div class="sbody">' + (p.kg ? big('w', fmtKg(q.w), 'kg', '2.5 kg less', '2.5 kg more') : '') + big('r', q.r, 'reps', 'One rep less', 'One rep more') + '</div>')
-      + '<div class="stabs">' + list.map((x, j) => btn('pick', (x.d ? 'd' : '') + (j === k ? ' on' : ''), '<span>Set ' + (j + 1) + '</span><b>' + (x.d ? (p.kg ? fmtKg(x.w) + '\u00d7' : '') + x.r : j === k ? 'Now' : '') + '</b>', 'Go to set ' + (j + 1) + (x.d ? ', done' : ''), j)).join('') + '</div>'
-      + btn('done', 'sgo', q.d ? 'Keep and continue' : 'Set ' + (k + 1) + ' done') + '</div>';
-    el.querySelectorAll('input').forEach(inp => {
-      inp.onfocus = () => inp.select();
-      inp.onkeydown = e => { if (e.key === 'Enter') inp.blur(); };
-      // No redraw while typing or on blur: it would swallow a tap on the button below.
-      const f = inp.dataset.f, cur = () => f === 'w' ? fmtKg(SL.list[SL.k].w) : String(SL.list[SL.k].r);
-      inp.oninput = () => {
-        const v = Number(inp.value.trim().replace(',', '.'));
-        if (inp.value.trim() === '' || !isFinite(v) || v < 0 || v > 1000) return;
-        putVal(f, f === 'r' ? Math.round(v) : Math.round(v * 100) / 100);
-        inp.classList.toggle('long', inp.value.length > 4);
-        const x = SL.list[SL.k];
-        if (x.d) el.querySelectorAll('.stabs b')[SL.k].textContent = (p.kg ? fmtKg(x.w) + '\u00d7' : '') + x.r;
-      };
-      inp.onblur = () => { if (SL) inp.value = cur(); };
-    });
-  }
+  el.className = 'sscreen';
+  const last = lastSets(key, n), f0 = mainField(p), h = history(key, n, f0), all = setTasks(n, SL.s), pos = all.findIndex(x => x.i === SL.i) + 1;
+  const info = last ? 'Last time ' + setsText(last, p.kg) : h && h.last != null ? 'Last time ' + fmtVal(f0, h.last) : h ? 'Best ' + fmtVal(f0, h.best) : 'First time: set your benchmark';
+  const step = (name, fld, v, less, more) => '<div class="sstep"><span>' + name + '</span>' + btn(fld + '-', 'sround', '\u2212', less) + '<input type="text" inputmode="' + (fld === 'w' ? 'decimal' : 'numeric') + '" autocomplete="off" aria-label="' + name + '" data-f="' + fld + '" value="' + v + '">' + btn(fld + '+', 'sround', '+', more) + '</div>';
+  const line = (txt, v, act, l1, l2) => '<div class="sline2"><span>' + txt + '</span>' + btn(act + '-', 'sround sm', '\u2212', l1) + '<b>' + v + '</b>' + btn(act + '+', 'sround sm', '+', l2) + '</div>';
+  const val = x => (p.kg ? fmtKg(x.w) + ' kg \u00d7 ' : '') + x.r + (p.kg ? '' : ' reps');
+  el.innerHTML = '<div class="sin"><div class="topline">' + btn('home', 'iback', BACK, 'Back to the session') + btn('menu', 'tlink', SL.menu ? 'Close' : 'Options') + '</div><div class="escroll"><h2 class="ttl">' + esc(setName(t)) + '</h2><p class="tsub">' + (all.length > 1 && pos ? 'Exercise ' + pos + ' of ' + all.length + '. ' : '') + esc(setTarget(t, p)) + '<br>' + esc(info) + (isLight(cid(), n) ? '. Light day, not counted' : '') + '</p>'
+    + (SL.menu
+      ? '<div class="smenu">' + line('Sets', list.length, 'n', 'One set less', 'One set more') + line('Rest', fmt(restLen()), 'len', 'Shorter rest', 'Longer rest')
+        + (chartFieldFor(t) ? btn('chart', 'sitem', 'See progress chart') : '') + (q.d ? btn('undo', 'sitem', 'Undo set ' + (k + 1)) : '') + btn('tick', 'sitem', taskDone(n, SL.s, SL.i) ? 'Mark as not done' : 'Mark done without logging') + '</div>'
+      : '<div class="ssets">' + list.map((x, j) => '<div class="sset' + (x.d ? ' d' : '') + (j === k ? ' on' : '') + '">' + btn('pick', 'shead2', '<span>Set ' + (j + 1) + '</span><b>' + (x.d ? val(x) + ' ' + ICON('M4 10.5l4 4 8-9', 16) : '') + '</b>', 'Set ' + (j + 1) + (x.d ? ', done, ' + val(x) : ''), j)
+        + (j === k ? '<div class="ssteps">' + (p.kg ? step('Weight, kg', 'w', fmtKg(q.w), '2.5 kg less', '2.5 kg more') : '') + step('Reps', 'r', q.r, 'One rep less', 'One rep more') + '</div>' : '') + '</div>').join('') + '</div>')
+    + '</div><div class="srest" hidden><span role="timer"></span>' + btn('more', 'tlink', '+15 s', '15 seconds more rest') + btn('skip', 'tlink', 'Skip') + '</div>'
+    + btn('done', 'mainbtn sgo', q.d ? 'Keep and continue' : 'Set ' + (k + 1) + ' done') + '</div>';
+  el.querySelectorAll('input').forEach(inp => {
+    inp.onfocus = () => inp.select();
+    inp.onkeydown = e => { if (e.key === 'Enter') inp.blur(); };
+    // No redraw while typing or on blur: it would swallow a tap on the button below.
+    const f = inp.dataset.f, cur = () => f === 'w' ? fmtKg(SL.list[SL.k].w) : String(SL.list[SL.k].r);
+    inp.oninput = () => {
+      const v = Number(inp.value.trim().replace(',', '.'));
+      if (inp.value.trim() === '' || !isFinite(v) || v < 0 || v > 1000) return;
+      putVal(f, f === 'r' ? Math.round(v) : Math.round(v * 100) / 100);
+      const x = SL.list[SL.k];
+      if (x.d) el.querySelectorAll('.shead2 b')[SL.k].firstChild.textContent = val(x) + ' ';
+    };
+    inp.onblur = () => { if (SL) inp.value = cur(); };
+  });
   if (foc) { const b = [...el.querySelectorAll('button[data-a]')].find(x => x.dataset.a + '|' + (x.dataset.k || '') === foc); if (b) b.focus({ preventScroll: true }); }
   paintRest();
 }
@@ -171,14 +150,13 @@ function setsAct(a, k) {
   const clamp = v => Math.max(0, Math.min(1000, Math.round(v * 100) / 100));
   if (a === 'home') return closeSets();
   if (a === 'menu') SL.menu = !SL.menu;
-  else if (a === 'rest') { if (RT) SL.view = 'rest'; }
   else if (a === 'pick') { SL.k = k; SL.menu = false; }
   else if (a === 'w-' || a === 'w+') putVal('w', clamp((q.w || 0) + (a === 'w+' ? 2.5 : -2.5)));
   else if (a === 'r-' || a === 'r+') putVal('r', clamp(q.r + (a === 'r+' ? 1 : -1)));
   else if (a === 'n+') { if (l.length < 10) { l.push({ ...l[l.length - 1], d: false }); setsChanged(); } }
   else if (a === 'n-') { if (l.length > 1) { l.pop(); SL.k = Math.min(SL.k, l.length - 1); setsChanged(); } }
   else if (a === 'len-' || a === 'len+') { _restLen = Math.max(30, Math.min(300, restLen() + (a === 'len+' ? 15 : -15))); try { localStorage.setItem('catorce-rest', _restLen); } catch (e) {} }
-  else if (a === 'less' || a === 'more') { if (RT) { RT.endAt = Math.max(Date.now() + 1000, RT.endAt + (a === 'less' ? -15000 : 15000)); RT.total = Math.max(RT.total, restLeft()); RT.beep = null; paintRest(); } return; }
+  else if (a === 'more') { if (RT) { RT.endAt += 15000; RT.beep = null; paintRest(); } return; }
   else if (a === 'skip') { stopRest(); return; }
   else if (a === 'chart') { const c = chartFieldFor(SL.t); if (c) openExerciseChart(c.key, c.f, setName(SL.t)); return; }
   else if (a === 'undo') { q.d = false; SL.menu = false; stopRest(); setsChanged(); }
@@ -191,11 +169,11 @@ function setDone() {
   const l = SL.list, was = l[SL.k].d, here = { s: SL.s, i: SL.i }, n = SL.n;
   if (!was) { l[SL.k].d = true; setsChanged(); }
   const k = l.findIndex(x => !x.d);
-  if (k >= 0) { SL.k = k; if (!was) { startRest(); SL.view = 'rest'; } drawSets(); return; }
-  const nx = nextSetTask(n, here);
-  if (!nx) { stopRest(); beep(1047, .5); closeSets(); toast('All exercises done'); return; }
+  if (k >= 0) { SL.k = k; if (!was) startRest(); drawSets(); return; }
+  const nx = nextSetTask(n, here, here.s);
+  if (!nx) { stopRest(); beep(1047, .5); closeSets(); toast('All sets done'); return; }
   openSets(nx.n, nx.s, nx.i, nx.t);
-  if (!was) { startRest(); SL.view = 'rest'; drawSets(); }
+  if (!was) { startRest(); drawSets(); toast('Next: ' + setName(nx.t)); }
 }
 // Keeps memory, the exercise's result and its tick in step with the sets, then saves.
 function setsChanged() {
@@ -250,14 +228,15 @@ function startRest() {
   if (RT) clearInterval(RT.timer);
   beep(880, .08);
   const s = restLen();
-  RT = { endAt: Date.now() + s * 1000, total: s, beep: null, ex: { cy: SL.cy, n: SL.n, s: SL.s, i: SL.i, t: SL.t }, timer: setInterval(tickRest, 200) };
+  RT = { endAt: Date.now() + s * 1000, beep: null, ex: { cy: SL.cy, n: SL.n, s: SL.s, i: SL.i, t: SL.t }, timer: setInterval(tickRest, 200) };
   wake(true);
 }
 function stopRest() {
   if (!RT) return;
   clearInterval(RT.timer); RT = null;
   if (!ctActive()) wake(false);
-  if (SL && SL.view === 'rest') { SL.view = 'set'; drawSets(); const g = document.querySelector('#setScreen .sgo'); if (g) g.focus({ preventScroll: true }); }
+  const a = document.activeElement, g = document.querySelector('#setScreen .sgo');
+  if (g && a && a.closest('.srest')) g.focus({ preventScroll: true });
   paintRest();
 }
 function tickRest() {
@@ -271,10 +250,11 @@ function tickRest() {
 function paintRest() {
   const el = $('setScreen');
   if (!el) { renderStart(); return; }
-  const t = el.querySelector('.srtime');
-  if (t && RT) { const v = fmt(restLeft()); if (t.textContent !== v) t.textContent = v; el.querySelector('.srbar i').style.width = Math.min(100, (RT.endAt - Date.now()) / 10 / RT.total) + '%'; }
-  const m = el.querySelector('.srmini');
-  if (m) { m.hidden = !RT; if (RT) m.textContent = 'Rest ' + fmt(restLeft()); }
+  const m = el.querySelector('.srest');
+  if (!m) return;
+  m.hidden = !RT;
+  const v = RT ? 'Rest ' + fmt(restLeft()) : '', t = m.firstChild;
+  if (t.textContent !== v) t.textContent = v;
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSets(); else if (RT) wake(true); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.getElementById('chartSheet')) closeSets(); });
